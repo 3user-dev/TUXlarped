@@ -1,0 +1,23 @@
+# M007.2 — DXVK Windows x64 build
+
+This stage builds DXVK's Windows x64 PE DLLs independently of the Android Wine RootFS, so it can proceed in parallel with M007.1.
+
+## Workflow
+
+Run GitHub Actions workflow **Build DXVK Windows x64 for TUXlarped** manually. The default source ref is `master`; for reproducible builds, enter a release tag or commit supported by the upstream repository.
+
+The workflow:
+- checks out the official `doitsujin/dxvk` repository;
+- installs MinGW-w64, Meson, Ninja and glslang;
+- configures DXVK with its upstream `build-win64.txt` cross file;
+- builds and stages the Windows x64 targets;
+- packages `d3d9.dll`, `d3d10core.dll`, `d3d11.dll`, and `dxgi.dll`;
+- validates that each artifact is PE32+ and uploads `TUXlarped-dxvk-win64`.
+
+## Important integration boundary
+
+This artifact contains Windows x64 DXVK DLLs only. It is not a Linux Vulkan driver and does not itself provide Android Vulkan access. Installing these DLLs into Wine does not guarantee that DXVK can reach the phone's system Vulkan driver. TUXlarped still needs a compatible Vulkan loader/bridge path between x86_64 Wine/DXVK and Android ARM64/Bionic Vulkan. Therefore this stage can build in parallel, but actual game rendering remains gated on that bridge and a working Wine prefix.
+
+## After build
+
+Download the Actions artifact and inspect its contents. Do not copy these DLLs into the Android system or vendor directories. Later install them into the isolated Hatred Wine prefix using `setup_dxvk` or explicit DLL overrides once the prefix and Vulkan path are validated.
