@@ -6,3 +6,4 @@ box64.target=Android arm64-v8a
 box64.ndk=r26b
 box64.options=ANDROID=ON,ARM_DYNAREC=ON,BAD_SIGNAL=ON
 box64.status=CI build workflow added; device validation pending
+\nwine.repo=https://gitlab.winehq.org/wine/wine\nwine.mirror=https://github.com/wine-mirror/wine\nwine.ref=wine-11.0 (workflow input; exact commit recorded in artifact)\nwine.target=x86_64 Linux Wine64 (--enable-win64)\nwine.execution=Box64 on Android ARM64\nwine.status=CI build workflow added; guest glibc and device test pending\n

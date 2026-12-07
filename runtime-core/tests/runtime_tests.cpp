@@ -3,6 +3,7 @@
 #include "tux/runtime_validator.hpp"
 #include "tux/runtime_installer.hpp"
 #include "tux/box64_runtime.hpp"
+#include "tux/wine_runtime.hpp"
 
 #include <cassert>
 #include <filesystem>
@@ -61,6 +62,23 @@ int main() {
         out.write(reinterpret_cast<const char*>(header), sizeof(header));
     }
     assert(!Box64Runtime::validateBinary(wrongElf).valid);
+
+    // Wine must be an x86_64 Linux ELF; it is executed through Box64.
+    const auto wineElf = temp / "wine64-test";
+    {
+        unsigned char header[20] = {
+            0x7f, 'E', 'L', 'F', 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            2, 0, 62, 0
+        };
+        std::ofstream out(wineElf, std::ios::binary);
+        out.write(reinterpret_cast<const char*>(header), sizeof(header));
+    }
+    auto wineCheck = WineRuntime::validateWine64(wineElf);
+    assert(wineCheck.valid);
+    assert(wineCheck.machine == 62);
+    assert(layout.wine.filename() == "wine64");
+    assert(layout.wineWrapper.filename() == "wine");
+    assert(layout.guestRoot.filename() == "guest-rootfs");
 
     // Transactional installer: failed update must preserve active component.
     const auto source = temp / "payload";

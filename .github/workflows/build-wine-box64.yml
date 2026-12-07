@@ -1,0 +1,117 @@
+name: Build upstream Wine x86_64 for Box64
+
+on:
+  workflow_dispatch:
+    inputs:
+      wine_ref:
+        description: "Wine upstream tag or commit"
+        required: true
+        default: "wine-11.0"
+  push:
+    paths:
+      - ".github/workflows/build-wine-box64.yml"
+      - "runtime-core/src/wine_runtime.cpp"
+
+permissions:
+  contents: read
+
+jobs:
+  build-wine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout TUXlarped
+        uses: actions/checkout@v4
+
+      - name: Checkout upstream Wine
+        uses: actions/checkout@v4
+        with:
+          repository: wine-mirror/wine
+          ref: ${{ inputs.wine_ref || 'wine-11.0' }}
+          path: upstream/wine
+
+      - name: Record upstream revision
+        id: revision
+        run: |
+          echo "sha=$(git -C upstream/wine rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          git -C upstream/wine log -1 --oneline
+
+      - name: Install Wine build dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential gcc-mingw-w64-x86-64 flex bison \
+            pkg-config gettext python3 perl fontforge \
+            libx11-dev libxext-dev libxrender-dev libxrandr-dev \
+            libxcursor-dev libxi-dev libxinerama-dev libxfixes-dev \
+            libxcursor-dev libxcomposite-dev libxdamage-dev \
+            libfreetype-dev libfontconfig1-dev libfreetype6-dev \
+            libgnutls28-dev libxml2-dev libxslt1-dev \
+            libjpeg-dev libpng-dev libtiff-dev liblcms2-dev \
+            libvulkan-dev libgl-dev libasound2-dev libpulse-dev \
+            libdbus-1-dev libudev-dev libunwind-dev libz-mingw-w64-dev \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+            libmpg123-dev libopenal-dev libgsm1-dev libpcap0.8-dev \
+            libldap2-dev libkrb5-dev libsdl2-dev
+
+      - name: Configure x86_64 Wine
+        working-directory: upstream/wine
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          cd build
+          ../configure --enable-win64 --prefix=/opt/tux-wine
+          printf '\n--- Wine configure summary ---\n'
+          tail -n 80 config.log
+
+      - name: Build Wine
+        working-directory: upstream/wine/build
+        run: make -j2
+
+      - name: Install Wine to staging directory
+        working-directory: upstream/wine/build
+        run: |
+          set -euo pipefail
+          make install DESTDIR="$GITHUB_WORKSPACE/stage"
+          test -x "$GITHUB_WORKSPACE/stage/opt/tux-wine/bin/wine64"
+
+      - name: Validate Wine ELF architecture
+        run: |
+          set -euo pipefail
+          WINE64="stage/opt/tux-wine/bin/wine64"
+          file "$WINE64"
+          readelf -h "$WINE64" | tee "$RUNNER_TEMP/wine-elf.txt"
+          grep -q "Advanced Micro Devices X86-64" "$RUNNER_TEMP/wine-elf.txt"
+          readelf -d "$WINE64" | tee "$RUNNER_TEMP/wine-dynamic.txt"
+
+      - name: Package Wine artifact
+        env:
+          WINE_UPSTREAM_SHA: ${{ steps.revision.outputs.sha }}
+          WINE_REF: ${{ inputs.wine_ref || 'wine-11.0' }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist/TUXlarped-wine-x86_64
+          cp -a stage/opt/tux-wine/. dist/TUXlarped-wine-x86_64/
+          cat > dist/TUXlarped-wine-x86_64/build-info.txt <<EOF
+          component=wine
+          unix_arch=x86_64
+          windows_arch=x86_64
+          build_mode=--enable-win64
+          upstream=https://gitlab.winehq.org/wine/wine
+          mirror=https://github.com/wine-mirror/wine
+          upstream_ref=$WINE_REF
+          upstream_commit=$WINE_UPSTREAM_SHA
+          execution=Box64 on ARM64 with compatible glibc guest userspace
+          EOF
+          find dist/TUXlarped-wine-x86_64 -type f -print0 | sort -z | xargs -0 sha256sum > dist/TUXlarped-wine-x86_64/SHA256SUMS
+          cd dist
+          zip -qr TUXlarped-wine-x86_64.zip TUXlarped-wine-x86_64
+
+      - name: Upload Wine artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TUXlarped-wine-x86_64
+          path: dist/TUXlarped-wine-x86_64.zip
+          if-no-files-found: error
+          retention-days: 30
