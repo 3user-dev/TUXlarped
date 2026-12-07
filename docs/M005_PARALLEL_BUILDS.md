@@ -67,3 +67,9 @@ The first Turnip workflow run failed before Mesa configuration. The log shows `s
 The workflow now uses `android-actions/setup-android@v4` with only `platform-tools`. Current setup-android documentation explains that Google's deprecated `tools` package is no longer served; command-line utilities including `sdkmanager` are already provided by the action. The workflow then explicitly installs and verifies NDK `28.2.13676358`.
 
 This patch addresses the observed SDK setup failure only. It does not claim that later Mesa/Turnip configuration or compilation will necessarily succeed.
+
+## M005.2 — Mesa upstream repository URL fix
+
+The Turnip job failed at source checkout because the workflow pointed `actions/checkout` at `github.com/mesa3d/mesa`, which is not the official Mesa source repository. Mesa's own repository documentation identifies `https://gitlab.freedesktop.org/mesa/mesa.git` as the upstream source. The workflow now clones the requested Mesa tag directly from that official GitLab repository with a shallow clone.
+
+The `mesa-26.3.1` tag exists in the Mesa release history. This fix addresses the observed checkout failure; Meson configuration and Android cross-compilation remain unverified until the next CI run.

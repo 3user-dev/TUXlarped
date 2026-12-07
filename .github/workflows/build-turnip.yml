@@ -38,11 +38,10 @@ jobs:
           sdkmanager --install "ndk;28.2.13676358"
           test -d "$ANDROID_HOME/ndk/28.2.13676358"
       - name: Checkout upstream Mesa
-        uses: actions/checkout@v4
-        with:
-          repository: mesa3d/mesa
-          ref: ${{ inputs.mesa_ref || 'mesa-26.3.1' }}
-          path: upstream/mesa
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch "${{ inputs.mesa_ref || 'mesa-26.3.1' }}" \\
+            https://gitlab.freedesktop.org/mesa/mesa.git upstream/mesa
       - name: Configure Android ARM64 cross build
         run: |
           set -euo pipefail
