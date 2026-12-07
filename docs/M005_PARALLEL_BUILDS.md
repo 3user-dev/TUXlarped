@@ -99,3 +99,7 @@ Changes:
 - Uses `meson compile`, locates the output shared object instead of assuming one build-tree path, then validates ELF64/AArch64 before packaging.
 
 This is a workflow/configuration audit, not a claim that CI has passed. The first run after this change is the test of Mesa tag availability and its exact Meson configuration. If Mesa 26.3.1 changes required dependencies/options, the configure log will identify the next specific issue.
+
+## M006.1 — Missing glslangValidator dependency
+
+The M006 Meson configuration now reaches Mesa 26.3.1 but fails because the build-host program `glslangValidator` is not installed. This is a host-side shader-tool dependency, not an Android NDK compiler issue. The workflow now installs Ubuntu packages `glslang-tools` and `spirv-tools` and verifies `glslangValidator` and `spirv-as` before configuring Mesa. This addresses the exact missing-program error; subsequent Mesa dependency checks may reveal further required host tools.
