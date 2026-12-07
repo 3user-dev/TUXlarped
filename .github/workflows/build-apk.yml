@@ -1,0 +1,79 @@
+name: Build TUXlarped APK
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # нужно только для публикации релиза по тегу v*
+
+jobs:
+  apk:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout TUXlarped
+        uses: actions/checkout@v4
+
+      - name: Fetch Winlator engine (pinned commit)
+        run: |
+          set -euo pipefail
+          repo=$(sed -n 's/^repo=//p' engine.lock)
+          sha=$(sed -n 's/^sha=//p' engine.lock)
+          mkdir engine
+          cd engine
+          git init -q
+          git remote add origin "$repo"
+          git fetch --depth 1 origin "$sha"
+          git checkout -q FETCH_HEAD
+          git log -1 --oneline
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install 7-Zip
+        run: sudo apt-get update -y && sudo apt-get install -y p7zip-full zstd
+
+      - name: Assemble (engine + TUXlarped overlay + components)
+        run: python3 scripts/assemble.py engine .
+
+      - name: Install Android NDK and CMake
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "ndk;24.0.8215888" "cmake;3.22.1"
+
+      - name: Build debug APK
+        working-directory: engine
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: Collect APK
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          apk=$(find engine/app/build/outputs/apk -name "*.apk" | head -n 1)
+          cp "$apk" dist/TUXlarped.apk
+          ls -lh dist
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TUXlarped-apk
+          path: dist/TUXlarped.apk
+          if-no-files-found: error
+
+      - name: Publish release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/TUXlarped.apk
