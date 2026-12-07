@@ -21,3 +21,9 @@ This artifact contains Windows x64 DXVK DLLs only. It is not a Linux Vulkan driv
 ## After build
 
 Download the Actions artifact and inspect its contents. Do not copy these DLLs into the Android system or vendor directories. Later install them into the isolated Hatred Wine prefix using `setup_dxvk` or explicit DLL overrides once the prefix and Vulkan path are validated.
+
+## M007.3 — Vulkan-Headers build dependency fix
+
+The DXVK configure step correctly detected the Windows x64 MinGW toolchain, then stopped because `vulkan/vulkan.h` was unavailable. DXVK needs the Khronos Vulkan-Headers during compilation. These headers are architecture-neutral declarations; the build host package `libvulkan-dev` supplies `/usr/include/vulkan/vulkan.h` and does not mean the Windows DLLs will link against or bundle the host Linux Vulkan loader. The workflow now installs `libvulkan-dev` and explicitly checks that the header exists before configuring Meson, so a missing package fails early with a clear message.
+
+This fixes the observed configure blocker only. It does not solve runtime Vulkan bridging between x86_64 Wine/DXVK and Android ARM64/Bionic.
