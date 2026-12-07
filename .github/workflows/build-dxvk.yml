@@ -28,7 +28,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             git ca-certificates build-essential \
             meson ninja-build python3 python3-pip python3-setuptools \
-            glslang-tools libvulkan-dev mingw-w64 mingw-w64-tools \
+            glslang-tools libvulkan-dev spirv-headers mingw-w64 mingw-w64-tools \
             gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 \
             pkg-config wine file binutils zip
           meson --version
@@ -40,12 +40,14 @@ jobs:
           # Khronos headers into MinGW's default include search path.
           MINGW_INCLUDE=/usr/x86_64-w64-mingw32/include
           # Vulkan-Headers includes sibling vk_video headers using relative paths.
-          sudo mkdir -p "$MINGW_INCLUDE/vulkan" "$MINGW_INCLUDE/vk_video"
+          sudo mkdir -p "$MINGW_INCLUDE/vulkan" "$MINGW_INCLUDE/vk_video" "$MINGW_INCLUDE/spirv"
           sudo cp -a /usr/include/vulkan/. "$MINGW_INCLUDE/vulkan/"
           sudo cp -a /usr/include/vk_video/. "$MINGW_INCLUDE/vk_video/"
+          sudo cp -a /usr/include/spirv/. "$MINGW_INCLUDE/spirv/"
           printf '%s\\n' '#include <vulkan/vulkan.h>' | x86_64-w64-mingw32-gcc -x c -fsyntax-only -
           printf '%s\\n' '#include <vulkan/vulkan.h>' | x86_64-w64-mingw32-g++ -x c++ -fsyntax-only -
-          echo "Vulkan-Headers and vk_video headers visible to MinGW C and C++ compilers"
+          printf '%s\\n' '#include <spirv/unified1/spirv.hpp>' | x86_64-w64-mingw32-g++ -x c++ -fsyntax-only -
+          echo "Vulkan-Headers, vk_video and SPIRV-Headers visible to MinGW compilers"
 
       - name: Checkout official DXVK
         run: |

@@ -41,3 +41,9 @@ This stages header declarations only. It does not copy or link the Ubuntu host V
 The MinGW probe now gets past `vulkan/vulkan.h` but fails because that header includes sibling files under `vk_video/`, such as `vulkan_video_codec_h264std.h`. M007.4 copied only `/usr/include/vulkan`, omitting the sibling directory. The workflow now stages both `/usr/include/vulkan` and `/usr/include/vk_video` into the MinGW include tree, preserving their directory layout. It also uses `printf '%s\\n'` to emit a clean one-line C/C++ include probe.
 
 The two MinGW compiler probes run before Meson. If they pass, the complete header tree is visible to both C and C++ cross-compilers. This still validates build-time headers only, not Android Vulkan runtime compatibility.
+
+## M007.6 — SPIRV-Headers dependency
+
+The Vulkan header probe now passes. Meson next reports `Missing SPIRV-Headers` because it cannot find `spirv/unified1/spirv.hpp` in the MinGW cross-compiler include path. The workflow now installs Ubuntu's `spirv-headers` development package, stages `/usr/include/spirv` into the MinGW include tree, and runs an explicit MinGW C++ syntax check for `<spirv/unified1/spirv.hpp>` before Meson configuration.
+
+This addresses the newly observed configure-time dependency only. Further missing headers or libraries, if any, will be handled from the next concrete build log. Runtime Vulkan bridging to Android remains a separate integration task.
