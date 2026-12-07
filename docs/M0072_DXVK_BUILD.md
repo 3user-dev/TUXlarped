@@ -27,3 +27,11 @@ Download the Actions artifact and inspect its contents. Do not copy these DLLs i
 The DXVK configure step correctly detected the Windows x64 MinGW toolchain, then stopped because `vulkan/vulkan.h` was unavailable. DXVK needs the Khronos Vulkan-Headers during compilation. These headers are architecture-neutral declarations; the build host package `libvulkan-dev` supplies `/usr/include/vulkan/vulkan.h` and does not mean the Windows DLLs will link against or bundle the host Linux Vulkan loader. The workflow now installs `libvulkan-dev` and explicitly checks that the header exists before configuring Meson, so a missing package fails early with a clear message.
 
 This fixes the observed configure blocker only. It does not solve runtime Vulkan bridging between x86_64 Wine/DXVK and Android ARM64/Bionic.
+
+## M007.4 — Stage Vulkan-Headers into the MinGW sysroot
+
+M007.3 installed the Ubuntu Vulkan development package, but DXVK is configured with the Windows x64 MinGW cross compiler. The Meson `has_header()` probe uses that compiler's include search paths, so the host `/usr/include/vulkan` directory may not be visible to it.
+
+The workflow now copies the architecture-neutral Khronos Vulkan headers from `/usr/include/vulkan` into `/usr/x86_64-w64-mingw32/include/vulkan`, MinGW's standard include tree. Before Meson runs, it compiles a minimal C and C++ translation unit including `<vulkan/vulkan.h>` with the actual MinGW compilers. This makes the dependency check explicit and fails early if either compiler cannot see the headers.
+
+This stages header declarations only. It does not copy or link the Ubuntu host Vulkan loader into the Windows DXVK DLLs and does not provide Android Vulkan runtime bridging.

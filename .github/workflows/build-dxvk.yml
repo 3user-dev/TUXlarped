@@ -36,6 +36,14 @@ jobs:
           x86_64-w64-mingw32-gcc --version
           test -f /usr/include/vulkan/vulkan.h
           echo "Vulkan-Headers available: /usr/include/vulkan/vulkan.h"
+          # DXVK is cross-compiled with MinGW. Stage the architecture-neutral
+          # Khronos headers into MinGW's default include search path.
+          MINGW_INCLUDE=/usr/x86_64-w64-mingw32/include
+          sudo mkdir -p "$MINGW_INCLUDE/vulkan"
+          sudo cp -a /usr/include/vulkan/. "$MINGW_INCLUDE/vulkan/"
+          printf '#include <vulkan/vulkan.h>\\n' | x86_64-w64-mingw32-gcc -x c -fsyntax-only -
+          printf '#include <vulkan/vulkan.h>\\n' | x86_64-w64-mingw32-g++ -x c++ -fsyntax-only -
+          echo "Vulkan-Headers visible to MinGW C and C++ compilers"
 
       - name: Checkout official DXVK
         run: |
