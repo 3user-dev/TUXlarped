@@ -117,36 +117,44 @@ jobs:
           meson configure build-turnip
           echo "Meson configuration completed."
 
-      - name: Disable unsupported host OpenSSL in Android libarchive subproject
+      - name: Disable libarchive OpenSSL crypto backends for Android cross-build
         run: |
           set -euxo pipefail
-          # The bundled libarchive Meson subproject accidentally detects the
-          # runner's host OpenSSL via host pkg-config. Those x86_64 headers
-          # cannot be used by the Android ARM64 cross compiler. Archive crypto
-          # is optional for the Turnip driver build, so disable only this
-          # optional libarchive crypto feature in its generated config header.
-          mapfile -t CONFIGS < <(grep -rl --include='config.h' '^#define HAVE_LIBCRYPTO 1$' build-turnip/subprojects || true)
-          printf 'Matching config headers: %s\\n' "${CONFIGS[*]:-none}"
-          if [ "${#CONFIGS[@]}" -eq 0 ]; then
-            echo "No generated libarchive HAVE_LIBCRYPTO config found; refusing unsafe blind edit."
-            find build-turnip/subprojects -maxdepth 4 -type f -name config.h -print
-            exit 1
-          fi
-          for cfg in "${CONFIGS[@]}"; do
-            case "$cfg" in
-              *libarchive*)
-                sed -i 's/^#define HAVE_LIBCRYPTO 1$/\/\* #undef HAVE_LIBCRYPTO \*\//' "$cfg"
-                ;;
-              *)
-                echo "Unexpected crypto config outside libarchive: $cfg"
-                exit 1
-                ;;
-            esac
-          done
-          if grep -rl --include='config.h' '^#define HAVE_LIBCRYPTO 1$' build-turnip/subprojects/libarchive*; then
-            echo "HAVE_LIBCRYPTO is still enabled in libarchive"
-            exit 1
-          fi
+          LA_DIR="build-turnip/subprojects/libarchive-3.7.2"
+          test -d "$LA_DIR"
+          echo "Searching generated libarchive config headers:"
+          find "$LA_DIR" -type f -name 'config.h' -print
+
+          python3 - "$LA_DIR" <<'PY'
+          import pathlib, re, sys
+          root = pathlib.Path(sys.argv[1])
+          headers = list(root.rglob("config.h"))
+          if not headers:
+              raise SystemExit("No generated libarchive config.h found")
+          changed = []
+          patterns = [
+              re.compile(r'^\s*#\s*define\s+HAVE_LIBCRYPTO\b.*$', re.M),
+              re.compile(r'^\s*#\s*define\s+HAVE_OPENSSL_[A-Za-z0-9_]+\b.*$', re.M),
+              re.compile(r'^\s*#\s*define\s+ARCHIVE_CRYPTO_[A-Za-z0-9_]*_OPENSSL\b.*$', re.M),
+          ]
+          for path in headers:
+              original = path.read_text()
+              updated = original
+              for pattern in patterns:
+                  updated = pattern.sub(lambda m: "/* disabled for Android cross-build: " + m.group(0).strip() + " */", updated)
+              if updated != original:
+                  path.write_text(updated)
+                  changed.append(str(path))
+          if not changed:
+              raise SystemExit("No OpenSSL crypto feature macros found in generated libarchive config.h; refusing blind modification")
+          print("Patched generated libarchive config headers:")
+          print("\\n".join(changed))
+          for path in headers:
+              text = path.read_text()
+              for pattern in patterns:
+                  if pattern.search(text):
+                      raise SystemExit(f"OpenSSL feature macro still enabled in {path}")
+          PY
 
       - name: Compile Turnip
         run: |
