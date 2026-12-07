@@ -40,8 +40,7 @@ jobs:
       - name: Checkout upstream Mesa
         run: |
           set -euo pipefail
-          git clone --depth 1 --branch "${{ inputs.mesa_ref || 'mesa-26.3.1' }}" \\
-            https://gitlab.freedesktop.org/mesa/mesa.git upstream/mesa
+          git clone --depth 1 --branch "${{ inputs.mesa_ref || 'mesa-26.3.1' }}" https://gitlab.freedesktop.org/mesa/mesa.git upstream/mesa
       - name: Configure Android ARM64 cross build
         run: |
           set -euo pipefail

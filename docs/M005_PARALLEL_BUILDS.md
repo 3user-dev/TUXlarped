@@ -73,3 +73,7 @@ This patch addresses the observed SDK setup failure only. It does not claim that
 The Turnip job failed at source checkout because the workflow pointed `actions/checkout` at `github.com/mesa3d/mesa`, which is not the official Mesa source repository. Mesa's own repository documentation identifies `https://gitlab.freedesktop.org/mesa/mesa.git` as the upstream source. The workflow now clones the requested Mesa tag directly from that official GitLab repository with a shallow clone.
 
 The `mesa-26.3.1` tag exists in the Mesa release history. This fix addresses the observed checkout failure; Meson configuration and Android cross-compilation remain unverified until the next CI run.
+
+## M005.3 — Clone command quoting fix
+
+The prior workflow emitted a literal backslash as a separate argument in the shell command, so Git interpreted `\\` as the repository argument and failed with `fatal: repository '\\' does not exist`. The Mesa clone is now a single shell line, avoiding line-continuation escaping entirely. This addresses the observed shell parsing error; Mesa checkout and subsequent build stages still need a fresh CI run.
