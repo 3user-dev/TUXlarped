@@ -77,3 +77,7 @@ The `mesa-26.3.1` tag exists in the Mesa release history. This fix addresses the
 ## M005.3 — Clone command quoting fix
 
 The prior workflow emitted a literal backslash as a separate argument in the shell command, so Git interpreted `\\` as the repository argument and failed with `fatal: repository '\\' does not exist`. The Mesa clone is now a single shell line, avoiding line-continuation escaping entirely. This addresses the observed shell parsing error; Mesa checkout and subsequent build stages still need a fresh CI run.
+
+## M005.4 — Meson minimum version fix
+
+The Turnip job reached Meson configuration but failed because Ubuntu's packaged Meson was 1.3.2 while the checked-out Mesa source requires Meson >= 1.5.0. The workflow now upgrades the user-installed Meson to a version >=1.5.0 and <2.0, prepends `$HOME/.local/bin` to PATH in the installation step, prints the selected executable/version, and asserts the Python package version. This addresses the reported version mismatch; later Mesa configuration options may still need adjustment.

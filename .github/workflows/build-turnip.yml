@@ -26,8 +26,12 @@ jobs:
           sudo apt-get install -y git python3-pip python3-setuptools \
             python3-mako python3-yaml flex bison ninja-build meson \
             pkg-config zstd zip
-          python3 -m pip install --user --break-system-packages meson
+          python3 -m pip install --user --upgrade --break-system-packages "meson>=1.5.0,<2.0"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+          echo "Meson executable: $(command -v meson)"
+          meson --version
+          python3 -c 'import mesonbuild; from packaging.version import Version; assert Version(mesonbuild.__version__) >= Version("1.5.0"), mesonbuild.__version__'
       - name: Install Android SDK and NDK
         uses: android-actions/setup-android@v4
         with:
