@@ -1,6 +1,7 @@
 #include "tux/launch_plan.hpp"
 #include "tux/runtime_layout.hpp"
 #include "tux/runtime_validator.hpp"
+#include "tux/runtime_installer.hpp"
 
 #include <cassert>
 #include <filesystem>
@@ -34,7 +35,44 @@ int main() {
     assert(!report.ready);
     assert(!report.errors.empty());
 
+    // Transactional installer: failed update must preserve active component.
+    const auto source = temp / "payload";
+    const auto runtimeRoot = temp / "runtime";
+    std::filesystem::create_directories(source / "bin");
+    {
+        std::ofstream payload(source / "bin" / "box64");
+        payload << "component-v1";
+    }
+    auto install = RuntimeInstaller::installDirectory(
+        source, runtimeRoot, "box64",
+        [](const std::filesystem::path& staged, std::string& error) {
+            if (!std::filesystem::is_regular_file(staged / "bin" / "box64")) {
+                error = "box64 payload missing";
+                return false;
+            }
+            return true;
+        });
+    assert(install.success);
+
+    {
+        std::ofstream payload(source / "bin" / "box64", std::ios::trunc);
+        payload << "invalid-update";
+    }
+    auto rejected = RuntimeInstaller::installDirectory(
+        source, runtimeRoot, "box64",
+        [](const std::filesystem::path&, std::string& error) {
+            error = "test digest mismatch";
+            return false;
+        });
+    assert(!rejected.success);
+    {
+        std::ifstream active(runtimeRoot / "box64" / "bin" / "box64");
+        std::string value;
+        active >> value;
+        assert(value == "component-v1");
+    }
+
     std::filesystem::remove_all(temp);
-    std::cout << "TUX Runtime Core tests passed\n";
+    std::cout << "TUX Runtime Core tests passed\\n";
     return 0;
 }

@@ -4,13 +4,13 @@ This bundle combines the standalone TUX Runtime Core milestone with a preserved 
 
 ## Important status
 
-This is a development workspace, **not a ready-to-install APK and not yet a working Hatred runtime**. The C++ core has passed its host-side unit test (1/1). Real Box64, Wine, DXVK and Turnip builds still need to be sourced, pinned, built for Android ARM64, integrated and tested on the POCO F6.
+This is a development workspace, **not a ready-to-install APK and not yet a working Hatred runtime**. The C++ core and installer tests have passed on the host (1/1 test target). Real Box64, Wine, DXVK and Turnip builds still need to be sourced, pinned, built for Android ARM64, integrated and tested on the POCO F6.
 
 The old implementation is in `legacy-reference/`. It still contains Winlator-derived dependencies and is retained only to help migrate useful Hatred-specific UI/input code. Do not treat it as the new runtime or copy its Winlator engine into the new runtime.
 
 ## Layout
 
-- `runtime-core/` — independent C++17 runtime layout, validation, launch-plan and process-supervision prototype.
+- `runtime-core/` — independent C++17 runtime layout, validation, launch-plan, process supervision and transactional component installer prototype.
 - `docs/` — architecture, dependency policy and milestone plan.
 - `scripts/` — Termux GitHub upload helper.
 - `legacy-reference/` — previous source snapshot for migration/reference only.
