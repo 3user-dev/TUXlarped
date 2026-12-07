@@ -1,0 +1,19 @@
+#include "tux/runtime_layout.hpp"
+
+namespace tux::runtime {
+
+RuntimeLayout RuntimeLayout::under(const std::filesystem::path& appFilesDir) {
+    RuntimeLayout p;
+    p.root = appFilesDir / "tux-runtime";
+    p.manifest = p.root / "manifest.json";
+    p.box64 = p.root / "bin" / "box64";
+    p.wine = p.root / "wine" / "bin" / "wine";
+    p.wineServer = p.root / "wine" / "bin" / "wineserver";
+    p.prefix = p.root / "prefixes" / "hatred";
+    p.dxvk = p.root / "graphics" / "dxvk";
+    p.turnip = p.root / "graphics" / "turnip";
+    p.logs = p.root / "logs";
+    return p;
+}
+
+} // namespace tux::runtime

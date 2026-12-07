@@ -1,0 +1,5 @@
+engine/
+build/
+*.apk
+.gradle/
+local.properties

@@ -1,0 +1,41 @@
+# TUXlarped — Hatred-only Android Runtime workspace
+
+This bundle combines the standalone TUX Runtime Core milestone with a preserved source snapshot of the previous TUXlarped project for reference.
+
+## Important status
+
+This is a development workspace, **not a ready-to-install APK and not yet a working Hatred runtime**. The C++ core has passed its host-side unit test (1/1). Real Box64, Wine, DXVK and Turnip builds still need to be sourced, pinned, built for Android ARM64, integrated and tested on the POCO F6.
+
+The old implementation is in `legacy-reference/`. It still contains Winlator-derived dependencies and is retained only to help migrate useful Hatred-specific UI/input code. Do not treat it as the new runtime or copy its Winlator engine into the new runtime.
+
+## Layout
+
+- `runtime-core/` — independent C++17 runtime layout, validation, launch-plan and process-supervision prototype.
+- `docs/` — architecture, dependency policy and milestone plan.
+- `scripts/` — Termux GitHub upload helper.
+- `legacy-reference/` — previous source snapshot for migration/reference only.
+
+## Runtime direction
+
+Hatred is the only supported game. Target device: POCO F6 / Snapdragon 8s Gen 3 / Adreno 735 / Android 16. MediaTek is experimental and not a current acceptance target.
+
+The intended stack is:
+- Box64 (x86_64 userspace translation)
+- a compatible upstream Wine build
+- DXVK for Direct3D 9/10/11 to Vulkan, if supported by the game/runtime combination
+- Mesa Turnip for Qualcomm Adreno Vulkan, subject to Android driver integration and compatibility
+- VKD3D only if testing shows a D3D12 requirement; do not include it by default
+
+No Winlator or other ready-made PC emulator source is part of the new runtime design. Upstream components must be independently built and their licenses/notices retained.
+
+## Host tests
+
+```sh
+cmake -S runtime-core -B runtime-core/build -DCMAKE_BUILD_TYPE=Release
+cmake --build runtime-core/build --parallel
+ctest --test-dir runtime-core/build --output-on-failure
+```
+
+## Upload this repository from Android using Termux
+
+See `docs/TERMUX_GITHUB_UPLOAD.md`. Never paste a GitHub token into chat or commit it to the repository.

@@ -1,0 +1,3 @@
+# Upstream dependencies are intentionally not pinned yet.
+# M003-M005 must select tested commits/tags and fill in immutable revisions.
+# Format: name=... repo=... revision=<immutable commit SHA> license=...

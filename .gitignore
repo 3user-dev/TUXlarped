@@ -1,0 +1,23 @@
+# Build output
+**/build/
+**/.gradle/
+**/build/
+*.apk
+*.aab
+*.so
+*.o
+*.a
+
+# Local/private configuration
+local.properties
+.env
+*.keystore
+*.jks
+*.pem
+*.p12
+*.pfx
+
+# Editor/OS
+.DS_Store
+.idea/
+.vscode/
