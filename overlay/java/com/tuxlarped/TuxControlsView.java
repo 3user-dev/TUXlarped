@@ -12,8 +12,11 @@ import android.view.MotionEvent;
 import android.view.View;
 
 import com.winlator.renderer.GLRenderer;
+import com.winlator.xserver.Cursor;
 import com.winlator.xserver.Pointer;
+import com.winlator.xserver.Window;
 import com.winlator.xserver.XKeycode;
+import com.winlator.xserver.XLock;
 import com.winlator.xserver.XServer;
 
 import java.util.EnumMap;
@@ -38,7 +41,7 @@ public class TuxControlsView extends View {
 
     private static final int A_LT = 0, A_RT = 1, A_LB = 2, A_RB = 3;
     private static final int K_KEY_HOLD = 0, K_KEY_TOGGLE = 1, K_MOUSE_HOLD = 2, K_WEAPON = 3,
-        K_GRENADE = 4, K_SKIP = 5, K_PAUSE = 6;
+        K_GRENADE = 4, K_SKIP = 5, K_PAUSE = 6, K_MODE_GAME = 7, K_MODE_VEHICLE = 8, K_MODE_CUTSCENE = 9;
 
     private static final class Btn {
         final int icon;
@@ -133,6 +136,8 @@ public class TuxControlsView extends View {
             new Btn(Icons.GRENADE_SWAP, K_GRENADE, null, null, A_RT, 178, 34, 44, false),
             new Btn(Icons.THROW, K_KEY_HOLD, XKeycode.KEY_G, null, A_RT, 126, 34, 44, false),
             new Btn(Icons.PAUSE, K_PAUSE, null, null, A_RT, 46, 34, 38, false),
+            new Btn(Icons.CAR, K_MODE_VEHICLE, null, null, A_RT, 294, 34, 44, false),
+            new Btn(Icons.FILM, K_MODE_CUTSCENE, null, null, A_RT, 346, 34, 44, false),
             new Btn(Icons.ROLL, K_KEY_HOLD, XKeycode.KEY_SPACE, null, A_LB, 215, 62, 56, false),
             new Btn(Icons.SPRINT, K_KEY_TOGGLE, XKeycode.KEY_SHIFT_L, null, A_LB, 215, 134, 52, false),
             new Btn(Icons.CROUCH, K_KEY_TOGGLE, XKeycode.KEY_CTRL_L, null, A_LB, 60, 218, 52, false),
@@ -147,11 +152,13 @@ public class TuxControlsView extends View {
             new Btn(Icons.HANDBRAKE, K_KEY_HOLD, XKeycode.KEY_SPACE, null, A_RB, 185, 80, 64, false),
             new Btn(Icons.EXIT, K_KEY_HOLD, XKeycode.KEY_E, null, A_RB, 185, 160, 58, false),
             new Btn(Icons.PAUSE, K_PAUSE, null, null, A_RT, 46, 34, 38, false),
+            new Btn(Icons.GAMEPAD, K_MODE_GAME, null, null, A_RT, 100, 34, 44, false),
         };
 
         // ---- CUTSCENE ---------------------------------------------------------------------
         cutsceneButtons = new Btn[]{
             new Btn(Icons.SKIP, K_SKIP, null, null, A_RB, 84, 58, 54, true),
+            new Btn(Icons.GAMEPAD, K_MODE_GAME, null, null, A_RT, 46, 34, 44, false),
         };
 
         // ---- DOCK (переключатель режимов) -------------------------------------------------
@@ -165,6 +172,7 @@ public class TuxControlsView extends View {
 
         applyMode();
         handler.postDelayed(introTimeout, TuxConfig.INTRO_SKIP_MS);
+        handler.postDelayed(poll, 500);
     }
 
     // ---- Modes -------------------------------------------------------------------------------
@@ -185,8 +193,8 @@ public class TuxControlsView extends View {
     }
 
     private void applyMode() {
-        boolean cursor = mode == Mode.MENU || mode == Mode.CUTSCENE;
-        if (renderer != null) renderer.setCursorVisible(cursor);
+        // Стрелка мыши не рисуется ни в одном режиме: в меню работает просто касание пальцем.
+        if (renderer != null) renderer.setCursorVisible(false);
     }
 
     private Btn[] currentButtons() {
@@ -204,6 +212,69 @@ public class TuxControlsView extends View {
 
     private boolean consumesFreeTouches() {
         return mode == Mode.GAME || mode == Mode.VEHICLE;
+    }
+
+    // ---- Автоматический выбор режима ------------------------------------------------------------
+    // Hatred в меню показывает курсор Windows, а в игре/роликах прячет его и рисует свой прицел.
+    // X-сервер знает об этом, поэтому по состоянию курсора окна под указателем мы понимаем,
+    // меню сейчас на экране (касание = клик) или геймплей (включаем кнопки и стики).
+
+    private static final int CS_NO_GAME = 0, CS_VISIBLE = 1, CS_HIDDEN = 2;
+    private int cursorCandidate = CS_NO_GAME;
+    private int cursorStable = 0;
+    private int cursorApplied = CS_NO_GAME;
+
+    private final Runnable poll = new Runnable() {
+        @Override
+        public void run() {
+            try {
+                pollCursor();
+            }
+            catch (Throwable ignored) {
+            }
+            handler.postDelayed(this, 300);
+        }
+    };
+
+    private int readCursorState() {
+        try (XLock lock = xServer.lock(XServer.Lockable.DRAWABLE_MANAGER)) {
+            Window pointWindow = xServer.inputDeviceManager.getPointWindow();
+            if (pointWindow == null || pointWindow == xServer.windowManager.rootWindow) return CS_NO_GAME;
+            Cursor cursor = pointWindow.attributes.getCursor();
+            return cursor != null && !cursor.isVisible() ? CS_HIDDEN : CS_VISIBLE;
+        }
+    }
+
+    private void pollCursor() {
+        // апстрим-код может снова показать стрелку при появлении окна игры, прячем её
+        if (renderer != null && renderer.isCursorVisible()) renderer.setCursorVisible(false);
+        if (!TuxConfig.AUTO_MODE) return;
+
+        int state = readCursorState();
+        if (state == CS_NO_GAME) {
+            cursorCandidate = CS_NO_GAME;
+            cursorStable = 0;
+            return;
+        }
+        if (state == cursorCandidate) cursorStable++;
+        else {
+            cursorCandidate = state;
+            cursorStable = 1;
+        }
+
+        if (cursorStable == 2 && state != cursorApplied) {
+            cursorApplied = state;
+            if (state == CS_VISIBLE) {
+                if (mode != Mode.MENU) {
+                    introPending = false;
+                    handler.removeCallbacks(introTimeout);
+                    setMode(Mode.MENU, false);
+                }
+            }
+            else if (mode == Mode.MENU) {
+                setMode(Mode.GAME, false);
+            }
+        }
     }
 
     // ---- Layout ------------------------------------------------------------------------------
@@ -488,6 +559,19 @@ public class TuxControlsView extends View {
                 setMode(dockModes[i], true);
                 return;
             }
+        }
+
+        if (b.kind == K_MODE_GAME) {
+            setMode(Mode.GAME, true);
+            return;
+        }
+        if (b.kind == K_MODE_VEHICLE) {
+            setMode(Mode.VEHICLE, true);
+            return;
+        }
+        if (b.kind == K_MODE_CUTSCENE) {
+            setMode(Mode.CUTSCENE, true);
+            return;
         }
 
         b.pressed = true;
