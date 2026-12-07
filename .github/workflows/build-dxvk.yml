@@ -53,6 +53,13 @@ jobs:
         run: |
           set -euxo pipefail
           git clone --depth 1 --branch "$DXVK_REF" https://github.com/doitsujin/dxvk.git upstream/dxvk
+          # DXVK and dxbc-spirv rely on nested Git submodules (including
+          # SPIRV-Headers). Initialize every level; distro headers are not a
+          # substitute for the vendored relative include path used by dxbc-spirv.
+          git -C upstream/dxvk submodule sync --recursive
+          git -C upstream/dxvk submodule update --init --recursive --depth 1
+          git -C upstream/dxvk submodule status --recursive
+          test -f upstream/dxvk/subprojects/dxbc-spirv/submodules/spirv_headers/include/spirv/unified1/spirv.hpp
           git -C upstream/dxvk rev-parse HEAD | tee dxvk-commit.txt
           git -C upstream/dxvk log -1 --oneline
 

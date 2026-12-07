@@ -47,3 +47,9 @@ The two MinGW compiler probes run before Meson. If they pass, the complete heade
 The Vulkan header probe now passes. Meson next reports `Missing SPIRV-Headers` because it cannot find `spirv/unified1/spirv.hpp` in the MinGW cross-compiler include path. The workflow now installs Ubuntu's `spirv-headers` development package, stages `/usr/include/spirv` into the MinGW include tree, and runs an explicit MinGW C++ syntax check for `<spirv/unified1/spirv.hpp>` before Meson configuration.
 
 This addresses the newly observed configure-time dependency only. Further missing headers or libraries, if any, will be handled from the next concrete build log. Runtime Vulkan bridging to Android remains a separate integration task.
+
+## M007.7 — Initialize nested DXVK Git submodules
+
+The compile error is not a missing system SPIRV-Headers package. `dxbc-spirv/spirv/spirv_types.h` includes a repository-relative vendored path:
+`../submodules/spirv_headers/include/spirv/unified1/spirv.hpp`.
+The DXVK checkout was cloned without recursively initializing Git submodules, leaving that path absent. The workflow now runs `git submodule sync --recursive` and `git submodule update --init --recursive --depth 1`, prints the recursive submodule status, and verifies the exact expected header exists before configuring Meson. This should populate the vendored dependency required by the source include. The earlier system header installation remains harmless but is not what fixes this particular error.
