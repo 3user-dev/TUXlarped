@@ -39,11 +39,13 @@ jobs:
           # DXVK is cross-compiled with MinGW. Stage the architecture-neutral
           # Khronos headers into MinGW's default include search path.
           MINGW_INCLUDE=/usr/x86_64-w64-mingw32/include
-          sudo mkdir -p "$MINGW_INCLUDE/vulkan"
+          # Vulkan-Headers includes sibling vk_video headers using relative paths.
+          sudo mkdir -p "$MINGW_INCLUDE/vulkan" "$MINGW_INCLUDE/vk_video"
           sudo cp -a /usr/include/vulkan/. "$MINGW_INCLUDE/vulkan/"
-          printf '#include <vulkan/vulkan.h>\\n' | x86_64-w64-mingw32-gcc -x c -fsyntax-only -
-          printf '#include <vulkan/vulkan.h>\\n' | x86_64-w64-mingw32-g++ -x c++ -fsyntax-only -
-          echo "Vulkan-Headers visible to MinGW C and C++ compilers"
+          sudo cp -a /usr/include/vk_video/. "$MINGW_INCLUDE/vk_video/"
+          printf '%s\\n' '#include <vulkan/vulkan.h>' | x86_64-w64-mingw32-gcc -x c -fsyntax-only -
+          printf '%s\\n' '#include <vulkan/vulkan.h>' | x86_64-w64-mingw32-g++ -x c++ -fsyntax-only -
+          echo "Vulkan-Headers and vk_video headers visible to MinGW C and C++ compilers"
 
       - name: Checkout official DXVK
         run: |

@@ -35,3 +35,9 @@ M007.3 installed the Ubuntu Vulkan development package, but DXVK is configured w
 The workflow now copies the architecture-neutral Khronos Vulkan headers from `/usr/include/vulkan` into `/usr/x86_64-w64-mingw32/include/vulkan`, MinGW's standard include tree. Before Meson runs, it compiles a minimal C and C++ translation unit including `<vulkan/vulkan.h>` with the actual MinGW compilers. This makes the dependency check explicit and fails early if either compiler cannot see the headers.
 
 This stages header declarations only. It does not copy or link the Ubuntu host Vulkan loader into the Windows DXVK DLLs and does not provide Android Vulkan runtime bridging.
+
+## M007.5 — Include the Vulkan video headers
+
+The MinGW probe now gets past `vulkan/vulkan.h` but fails because that header includes sibling files under `vk_video/`, such as `vulkan_video_codec_h264std.h`. M007.4 copied only `/usr/include/vulkan`, omitting the sibling directory. The workflow now stages both `/usr/include/vulkan` and `/usr/include/vk_video` into the MinGW include tree, preserving their directory layout. It also uses `printf '%s\\n'` to emit a clean one-line C/C++ include probe.
+
+The two MinGW compiler probes run before Meson. If they pass, the complete header tree is visible to both C and C++ cross-compilers. This still validates build-time headers only, not Android Vulkan runtime compatibility.
