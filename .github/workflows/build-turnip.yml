@@ -1,0 +1,108 @@
+name: Build Mesa Turnip Android ARM64 for TUXlarped
+
+on:
+  workflow_dispatch:
+    inputs:
+      mesa_ref:
+        description: "Mesa upstream tag or commit"
+        required: true
+        default: "mesa-26.3.1"
+  push:
+    paths:
+      - ".github/workflows/build-turnip.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-turnip:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git python3-pip python3-setuptools \
+            python3-mako python3-yaml flex bison ninja-build meson \
+            pkg-config zstd zip
+          python3 -m pip install --user --break-system-packages meson
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Install Android SDK and NDK
+        uses: android-actions/setup-android@v3
+      - name: Install pinned NDK
+        run: sdkmanager "ndk;28.2.13676358"
+      - name: Checkout upstream Mesa
+        uses: actions/checkout@v4
+        with:
+          repository: mesa3d/mesa
+          ref: ${{ inputs.mesa_ref || 'mesa-26.3.1' }}
+          path: upstream/mesa
+      - name: Configure Android ARM64 cross build
+        run: |
+          set -euo pipefail
+          NDK="$ANDROID_HOME/ndk/28.2.13676358"
+          TOOL="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          mkdir -p dist
+          cat > android-aarch64.ini <<EOF
+          [binaries]
+          c = '$TOOL/aarch64-linux-android35-clang'
+          cpp = ['$TOOL/aarch64-linux-android35-clang++', '-static-libstdc++']
+          ar = '$TOOL/llvm-ar'
+          strip = '$TOOL/llvm-strip'
+          ranlib = '$TOOL/llvm-ranlib'
+          c_ld = '$TOOL/ld.lld'
+          cpp_ld = '$TOOL/ld.lld'
+          [host_machine]
+          system = 'android'
+          cpu_family = 'aarch64'
+          cpu = 'armv8'
+          endian = 'little'
+          [properties]
+          needs_exe_wrapper = true
+          EOF
+          git -C upstream/mesa rev-parse HEAD | tee mesa-commit.txt
+          meson setup build-turnip upstream/mesa \
+            --cross-file android-aarch64.ini \
+            --prefix=/usr \
+            --buildtype=release \
+            -Dplatforms=android \
+            -Dplatform-sdk-version=35 \
+            -Dandroid-stub=true \
+            -Dandroid-libbacktrace=disabled \
+            -Degl=disabled \
+            -Dgallium-drivers= \
+            -Dvulkan-drivers=freedreno \
+            -Dfreedreno-kmds=kgsl \
+            -Dllvm=disabled \
+            -Dshared-glapi=disabled \
+            -Dbuild-tests=false
+      - name: Compile Turnip
+        run: ninja -C build-turnip
+      - name: Package Turnip driver
+        run: |
+          set -euo pipefail
+          DRIVER="build-turnip/src/freedreno/vulkan/libvulkan_freedreno.so"
+          test -f "$DRIVER"
+          mkdir -p dist/TUXlarped-turnip-arm64/lib/arm64-v8a
+          cp "$DRIVER" dist/TUXlarped-turnip-arm64/lib/arm64-v8a/
+          cp mesa-commit.txt dist/TUXlarped-turnip-arm64/
+          cat > dist/TUXlarped-turnip-arm64/build-info.txt <<EOF
+          component=mesa-turnip
+          target=Android ARM64
+          gpu_family=Qualcomm Adreno
+          kernel_interface=KGSL
+          upstream=https://gitlab.freedesktop.org/mesa/mesa
+          ref=${{ inputs.mesa_ref || 'mesa-26.3.1' }}
+          commit=$(cat mesa-commit.txt)
+          ndk=28.2.13676358
+          api=35
+          note=Driver artifact only; runtime Vulkan loading and device compatibility must be tested
+          EOF
+          sha256sum dist/TUXlarped-turnip-arm64/lib/arm64-v8a/libvulkan_freedreno.so > dist/TUXlarped-turnip-arm64/SHA256SUMS
+          cd dist && zip -qr TUXlarped-turnip-arm64.zip TUXlarped-turnip-arm64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TUXlarped-turnip-arm64
+          path: dist/TUXlarped-turnip-arm64.zip
+          retention-days: 30

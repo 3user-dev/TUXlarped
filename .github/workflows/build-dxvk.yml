@@ -1,0 +1,69 @@
+name: Build DXVK x64 for TUXlarped
+
+on:
+  workflow_dispatch:
+    inputs:
+      dxvk_ref:
+        description: "DXVK upstream tag"
+        required: true
+        default: "v3.2"
+  push:
+    paths:
+      - ".github/workflows/build-dxvk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-dxvk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+          sudo apt-get install -y git build-essential meson ninja-build \
+            mingw-w64 glslang-tools wine wine64 python3-pip zip \
+            libvulkan-dev
+          sudo update-alternatives --set x86_64-w64-mingw32-gcc \
+            /usr/bin/x86_64-w64-mingw32-gcc-posix || true
+          sudo update-alternatives --set x86_64-w64-mingw32-g++ \
+            /usr/bin/x86_64-w64-mingw32-g++-posix || true
+      - name: Checkout upstream DXVK
+        uses: actions/checkout@v4
+        with:
+          repository: doitsujin/dxvk
+          ref: ${{ inputs.dxvk_ref || 'v3.2' }}
+          submodules: recursive
+          path: upstream/dxvk
+      - name: Build DXVK
+        run: |
+          set -euo pipefail
+          git -C upstream/dxvk rev-parse HEAD | tee dxvk-commit.txt
+          ./upstream/dxvk/package-release.sh "${{ inputs.dxvk_ref || 'v3.2' }}" "$GITHUB_WORKSPACE/out" --no-package
+          test -d out/dxvk-${{ inputs.dxvk_ref || 'v3.2' }}/x64
+          find out -maxdepth 4 -type f | head -n 100
+      - name: Package DXVK
+        run: |
+          set -euo pipefail
+          mkdir -p dist/TUXlarped-dxvk-x64
+          cp -a out/dxvk-${{ inputs.dxvk_ref || 'v3.2' }}/. dist/TUXlarped-dxvk-x64/
+          cp dxvk-commit.txt dist/TUXlarped-dxvk-x64/
+          cat > dist/TUXlarped-dxvk-x64/build-info.txt <<EOF
+          component=dxvk
+          target=Windows x86_64 DLLs
+          upstream=https://github.com/doitsujin/dxvk
+          ref=${{ inputs.dxvk_ref || 'v3.2' }}
+          commit=$(cat dxvk-commit.txt)
+          api=Direct3D 9/10/11 to Vulkan
+          install=Wine prefix via setup_dxvk.sh
+          EOF
+          find dist/TUXlarped-dxvk-x64 -type f -print0 | sort -z | xargs -0 sha256sum > dist/TUXlarped-dxvk-x64/SHA256SUMS
+          cd dist && zip -qr TUXlarped-dxvk-x64.zip TUXlarped-dxvk-x64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TUXlarped-dxvk-x64
+          path: dist/TUXlarped-dxvk-x64.zip
+          retention-days: 30
