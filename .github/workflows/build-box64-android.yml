@@ -1,0 +1,110 @@
+name: Build upstream Box64 for Android ARM64
+
+on:
+  workflow_dispatch:
+    inputs:
+      box64_ref:
+        description: "Upstream Box64 git ref (branch, tag, or commit)"
+        required: true
+        default: "main"
+  push:
+    paths:
+      - ".github/workflows/build-box64-android.yml"
+      - "scripts/package_box64.sh"
+
+permissions:
+  contents: read
+
+jobs:
+  build-box64:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout TUXlarped
+        uses: actions/checkout@v4
+
+      - name: Checkout upstream Box64
+        uses: actions/checkout@v4
+        with:
+          repository: ptitSeb/box64
+          ref: ${{ inputs.box64_ref || 'main' }}
+          path: upstream/box64
+
+      - name: Record upstream revision
+        id: revision
+        run: |
+          echo "sha=$(git -C upstream/box64 rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          git -C upstream/box64 log -1 --oneline
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build python3 file binutils
+
+      - name: Install Android NDK r26b
+        run: |
+          set -euo pipefail
+          curl -L --fail --retry 3 \
+            https://dl.google.com/android/repository/android-ndk-r26b-linux.zip \
+            -o "$RUNNER_TEMP/android-ndk.zip"
+          unzip -q "$RUNNER_TEMP/android-ndk.zip" -d "$RUNNER_TEMP"
+          echo "ANDROID_NDK_HOME=$RUNNER_TEMP/android-ndk-r26b" >> "$GITHUB_ENV"
+
+      - name: Configure Box64
+        working-directory: upstream/box64
+        run: |
+          set -euo pipefail
+          TOOLCHAIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER="$TOOLCHAIN/aarch64-linux-android31-clang" \
+            -DCMAKE_CXX_COMPILER="$TOOLCHAIN/aarch64-linux-android31-clang++" \
+            -DANDROID=ON \
+            -DARM_DYNAREC=ON \
+            -DBAD_SIGNAL=ON \
+            -DNOGIT=OFF
+
+      - name: Build Box64
+        working-directory: upstream/box64
+        run: cmake --build build --parallel 2
+
+      - name: Validate ELF output
+        working-directory: upstream/box64
+        run: |
+          set -euo pipefail
+          test -f build/box64
+          file build/box64
+          readelf -h build/box64 | tee "$RUNNER_TEMP/elf-header.txt"
+          grep -q "AArch64" "$RUNNER_TEMP/elf-header.txt"
+          readelf -l build/box64 | tee "$RUNNER_TEMP/elf-program-headers.txt"
+          readelf -d build/box64 | tee "$RUNNER_TEMP/elf-dynamic.txt" || true
+
+      - name: Package Box64 artifact
+        env:
+          BOX64_UPSTREAM_SHA: ${{ steps.revision.outputs.sha }}
+          BOX64_REF: ${{ inputs.box64_ref || 'main' }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist/TUXlarped-box64-arm64
+          install -m 0755 upstream/box64/build/box64 dist/TUXlarped-box64-arm64/box64
+          cat > dist/TUXlarped-box64-arm64/build-info.txt <<EOF
+          component=box64
+          target=Android arm64-v8a
+          android_api=31
+          ndk=r26b
+          upstream=https://github.com/ptitSeb/box64
+          upstream_ref=$BOX64_REF
+          upstream_commit=$BOX64_UPSTREAM_SHA
+          build_options=ANDROID=ON ARM_DYNAREC=ON BAD_SIGNAL=ON
+          EOF
+          sha256sum dist/TUXlarped-box64-arm64/box64 > dist/TUXlarped-box64-arm64/SHA256SUMS
+          cd dist
+          zip -qr TUXlarped-box64-arm64.zip TUXlarped-box64-arm64
+
+      - name: Upload Box64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TUXlarped-box64-android-arm64
+          path: dist/TUXlarped-box64-arm64.zip
+          if-no-files-found: error
+          retention-days: 30

@@ -1,3 +1,8 @@
-# Upstream dependencies are intentionally not pinned yet.
-# M003-M005 must select tested commits/tags and fill in immutable revisions.
-# Format: name=... repo=... revision=<immutable commit SHA> license=...
+# TUXlarped upstream dependency ledger
+# M003 workflow records the exact Box64 commit in its build artifact.
+box64.repo=https://github.com/ptitSeb/box64
+box64.ref=main (workflow_dispatch input; pin a commit for release builds)
+box64.target=Android arm64-v8a
+box64.ndk=r26b
+box64.options=ANDROID=ON,ARM_DYNAREC=ON,BAD_SIGNAL=ON
+box64.status=CI build workflow added; device validation pending
