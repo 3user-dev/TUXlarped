@@ -41,7 +41,7 @@ public final class TuxConfig {
     /** Автоматически переключать меню/игра по состоянию курсора игры (ручное переключение остаётся). */
     public static final boolean AUTO_MODE = true;
     /** Автострельба, когда правый стик (прицел) отклонён сильнее порога. */
-    public static final boolean AUTO_FIRE = true;
+    public static final boolean AUTO_FIRE = false;
     /** Радиус курсора от центра экрана при максимальном отклонении стика прицела (доля высоты экрана). */
     public static final float AIM_RADIUS = 0.32f;
     /** Вертикальное положение персонажа на экране (0.5 = центр). */
