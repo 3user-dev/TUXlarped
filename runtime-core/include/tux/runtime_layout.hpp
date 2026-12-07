@@ -7,6 +7,7 @@ namespace tux::runtime {
 struct RuntimeLayout {
     std::filesystem::path root;
     std::filesystem::path manifest;
+    std::filesystem::path box64Component;
     std::filesystem::path box64;
     std::filesystem::path wine;
     std::filesystem::path wineServer;

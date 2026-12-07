@@ -6,7 +6,8 @@ RuntimeLayout RuntimeLayout::under(const std::filesystem::path& appFilesDir) {
     RuntimeLayout p;
     p.root = appFilesDir / "tux-runtime";
     p.manifest = p.root / "manifest.json";
-    p.box64 = p.root / "bin" / "box64";
+    p.box64Component = p.root / "box64";
+    p.box64 = p.box64Component / "bin" / "box64";
     p.wine = p.root / "wine" / "bin" / "wine";
     p.wineServer = p.root / "wine" / "bin" / "wineserver";
     p.prefix = p.root / "prefixes" / "hatred";

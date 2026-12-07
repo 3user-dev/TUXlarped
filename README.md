@@ -28,7 +28,7 @@ The intended stack is:
 
 No Winlator or other ready-made PC emulator source is part of the new runtime design. Upstream components must be independently built and their licenses/notices retained.
 
-## Build Box64 for Android ARM64\n\nSee `docs/BOX64_M003.md`. GitHub Actions builds upstream Box64 with Android NDK r26b and uploads an AArch64 artifact. This is not yet a complete Windows game runtime.\n\n## Host tests
+## Box64 runtime integration\n\nSee `docs/BOX64_INTEGRATION_M0032.md` for the installed path, payload shape and ELF validation.\n\n## Build Box64 for Android ARM64\n\nSee `docs/BOX64_M003.md`. GitHub Actions builds upstream Box64 with Android NDK r26b and uploads an AArch64 artifact. This is not yet a complete Windows game runtime.\n\n## Host tests
 
 ```sh
 cmake -S runtime-core -B runtime-core/build -DCMAKE_BUILD_TYPE=Release

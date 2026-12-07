@@ -2,6 +2,7 @@
 #include "tux/runtime_layout.hpp"
 #include "tux/runtime_validator.hpp"
 #include "tux/runtime_installer.hpp"
+#include "tux/box64_runtime.hpp"
 
 #include <cassert>
 #include <filesystem>
@@ -34,6 +35,32 @@ int main() {
     auto report = RuntimeValidator::validate(layout);
     assert(!report.ready);
     assert(!report.errors.empty());
+
+    // Verify ELF header validation for AArch64 Box64 artifact.
+    const auto elf = temp / "box64-test";
+    {
+        unsigned char header[20] = {
+            0x7f, 'E', 'L', 'F', 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            2, 0, 183, 0
+        };
+        std::ofstream out(elf, std::ios::binary);
+        out.write(reinterpret_cast<const char*>(header), sizeof(header));
+    }
+    auto elfCheck = Box64Runtime::validateBinary(elf);
+    assert(elfCheck.valid);
+    assert(elfCheck.elfClass == 2);
+    assert(elfCheck.machine == 183);
+
+    const auto wrongElf = temp / "wrong-arch";
+    {
+        unsigned char header[20] = {
+            0x7f, 'E', 'L', 'F', 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            2, 0, 62, 0
+        };
+        std::ofstream out(wrongElf, std::ios::binary);
+        out.write(reinterpret_cast<const char*>(header), sizeof(header));
+    }
+    assert(!Box64Runtime::validateBinary(wrongElf).valid);
 
     // Transactional installer: failed update must preserve active component.
     const auto source = temp / "payload";

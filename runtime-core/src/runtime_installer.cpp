@@ -46,6 +46,10 @@ static bool copyPayload(const fs::path& source, const fs::path& stage, std::stri
             if (ec) { error = "Cannot create payload parent: " + ec.message(); return false; }
             fs::copy_file(it->path(), target, fs::copy_options::overwrite_existing, ec);
             if (ec) { error = "Cannot copy payload file: " + ec.message(); return false; }
+            const auto permissions = fs::status(it->path(), ec).permissions();
+            if (ec) { error = "Cannot read payload permissions: " + ec.message(); return false; }
+            fs::permissions(target, permissions, fs::perm_options::replace, ec);
+            if (ec) { error = "Cannot preserve payload permissions: " + ec.message(); return false; }
         } else {
             error = "Unsupported special file in component payload";
             return false;

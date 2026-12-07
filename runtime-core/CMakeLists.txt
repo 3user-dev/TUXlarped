@@ -11,6 +11,7 @@ add_library(tux_runtime_core
     src/launch_plan.cpp
     src/process_supervisor.cpp
     src/runtime_installer.cpp
+    src/box64_runtime.cpp
 )
 target_include_directories(tux_runtime_core PUBLIC include)
 target_compile_options(tux_runtime_core PRIVATE -Wall -Wextra -Wpedantic)
