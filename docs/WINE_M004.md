@@ -36,7 +36,7 @@ files/tux-runtime/
   prefixes/hatred/                # created Wine prefix
 ```
 
-`RuntimeLayout::wine` now points to `wine64` (the x86_64 ELF), not the wrapper script. `WineRuntime::validateWine64` checks ELF64, little-endian and `EM_X86_64`.
+`RuntimeLayout::wine` now points to `wine` (the x86_64 ELF loader). Wine 11 uses a unified `wine` loader; do not require a separate `wine64` executable. `WineRuntime::validateWine64` checks ELF64, little-endian and `EM_X86_64`.
 
 ## Critical limitation: guest Linux userspace
 
@@ -46,9 +46,13 @@ A compatible glibc guest userspace, its dynamic loader and all required shared l
 - select a reproducible minimal glibc rootfs and pin its origin/revision;
 - resolve the x86_64 ELF interpreter and shared-library dependencies;
 - configure Box64 to use that guest environment;
-- run `wine64 --version` through Box64 before attempting a prefix;
+- run `wine --version` through Box64 before attempting a prefix;
 - create a 64-bit prefix and run a minimal Windows x64 test executable.
 
 ## Scope
 
 This milestone does not promise 32-bit Windows app support, a working WoW64 environment, DXVK, graphics, or Hatred launch. Hatred's x64 executable is the first acceptance target.
+
+## M004.1 correction
+
+The first workflow incorrectly required `bin/wine64` after installation. Wine 11 uses a unified `bin/wine` loader, so the post-install assertion failed even though `make install` had copied Wine files. M004.1 corrects the executable path and adds diagnostic listing/version output. The artifact still needs the glibc guest userspace before it can run on Android through Box64.

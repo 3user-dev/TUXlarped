@@ -74,16 +74,19 @@ jobs:
         run: |
           set -euo pipefail
           make install DESTDIR="$GITHUB_WORKSPACE/stage"
-          test -x "$GITHUB_WORKSPACE/stage/opt/tux-wine/bin/wine64"
+          test -x "$GITHUB_WORKSPACE/stage/opt/tux-wine/bin/wine"
+          echo "Installed Wine loader:"
+          ls -la "$GITHUB_WORKSPACE/stage/opt/tux-wine/bin"
+          "$GITHUB_WORKSPACE/stage/opt/tux-wine/bin/wine" --version || true
 
       - name: Validate Wine ELF architecture
         run: |
           set -euo pipefail
-          WINE64="stage/opt/tux-wine/bin/wine64"
-          file "$WINE64"
-          readelf -h "$WINE64" | tee "$RUNNER_TEMP/wine-elf.txt"
+          WINE_LOADER="stage/opt/tux-wine/bin/wine"
+          file "$WINE_LOADER"
+          readelf -h "$WINE_LOADER" | tee "$RUNNER_TEMP/wine-elf.txt"
           grep -q "Advanced Micro Devices X86-64" "$RUNNER_TEMP/wine-elf.txt"
-          readelf -d "$WINE64" | tee "$RUNNER_TEMP/wine-dynamic.txt"
+          readelf -d "$WINE_LOADER" | tee "$RUNNER_TEMP/wine-dynamic.txt"
 
       - name: Package Wine artifact
         env:
@@ -95,7 +98,7 @@ jobs:
           cp -a stage/opt/tux-wine/. dist/TUXlarped-wine-x86_64/
           cat > dist/TUXlarped-wine-x86_64/build-info.txt <<EOF
           component=wine
-          unix_arch=x86_64
+          unix_arch=x86_64\nloader=bin/wine\nwine_version=11.0
           windows_arch=x86_64
           build_mode=--enable-win64
           upstream=https://gitlab.winehq.org/wine/wine

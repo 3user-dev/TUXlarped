@@ -76,7 +76,7 @@ int main() {
     auto wineCheck = WineRuntime::validateWine64(wineElf);
     assert(wineCheck.valid);
     assert(wineCheck.machine == 62);
-    assert(layout.wine.filename() == "wine64");
+    assert(layout.wine.filename() == "wine");
     assert(layout.wineWrapper.filename() == "wine");
     assert(layout.guestRoot.filename() == "guest-rootfs");
 
