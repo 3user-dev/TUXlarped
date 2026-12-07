@@ -85,3 +85,17 @@ The Turnip job reached Meson configuration but failed because Ubuntu's packaged 
 ## M005.5 — Meson version-check correction
 
 The Meson installation succeeded and selected Meson 1.12.1. The workflow then failed only because it tried to read `mesonbuild.__version__`, which is not exposed by the installed Python package. The check now obtains the version from the actual executable (`meson --version`) and compares its major/minor components against the required minimum 1.5.0. It also prints `pip show meson` for diagnostics. This fixes the observed validation-script error; Mesa configuration and compilation are still pending.
+
+## M006 — Turnip workflow audit
+
+This revision replaces the previous Turnip job with a smaller workflow aligned to Mesa's documented Android Meson cross-build recipe.
+
+Changes:
+- Keeps the official Mesa GitLab upstream and the fixed one-line clone syntax.
+- Installs Meson, Ninja, Mako and PyYAML explicitly through pip; validates actual executables.
+- Installs and verifies the pinned Android NDK compiler and LLVM archiver.
+- Uses the documented Android cross-build options: Android platform, SDK level, android-stub, disabled android-libbacktrace/EGL, no Gallium drivers, Freedreno Vulkan and KGSL.
+- Removes unverified/unused Meson options from the old invocation (`shared-glapi`, `build-tests`) and removes the fragile Python `mesonbuild.__version__` check.
+- Uses `meson compile`, locates the output shared object instead of assuming one build-tree path, then validates ELF64/AArch64 before packaging.
+
+This is a workflow/configuration audit, not a claim that CI has passed. The first run after this change is the test of Mesa tag availability and its exact Meson configuration. If Mesa 26.3.1 changes required dependencies/options, the configure log will identify the next specific issue.
