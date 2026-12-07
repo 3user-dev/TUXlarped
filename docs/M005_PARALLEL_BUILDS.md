@@ -59,3 +59,11 @@ Do not claim Hatred runs until all these checks pass on the phone:
 8. Capture crash logs, GPU logs and frame-time/performance data.
 
 M005 currently adds reproducible build workflows and artifact verification. It does not yet include a complete Android APK/JNI process launcher or prove a Hatred first boot.
+
+## M005.1 — Android SDK setup fix
+
+The first Turnip workflow run failed before Mesa configuration. The log shows `sdkmanager` attempted to install the obsolete SDK package `tools` and returned `Warning: Failed to find package 'tools'`, then exited with code 1.
+
+The workflow now uses `android-actions/setup-android@v4` with only `platform-tools`. Current setup-android documentation explains that Google's deprecated `tools` package is no longer served; command-line utilities including `sdkmanager` are already provided by the action. The workflow then explicitly installs and verifies NDK `28.2.13676358`.
+
+This patch addresses the observed SDK setup failure only. It does not claim that later Mesa/Turnip configuration or compilation will necessarily succeed.

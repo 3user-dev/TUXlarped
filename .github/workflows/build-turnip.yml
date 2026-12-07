@@ -29,9 +29,14 @@ jobs:
           python3 -m pip install --user --break-system-packages meson
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Install Android SDK and NDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
       - name: Install pinned NDK
-        run: sdkmanager "ndk;28.2.13676358"
+        run: |
+          set -euo pipefail
+          sdkmanager --install "ndk;28.2.13676358"
+          test -d "$ANDROID_HOME/ndk/28.2.13676358"
       - name: Checkout upstream Mesa
         uses: actions/checkout@v4
         with:
