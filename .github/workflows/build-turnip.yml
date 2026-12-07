@@ -31,7 +31,8 @@ jobs:
           export PATH="$HOME/.local/bin:$PATH"
           echo "Meson executable: $(command -v meson)"
           meson --version
-          python3 -c 'import mesonbuild; from packaging.version import Version; assert Version(mesonbuild.__version__) >= Version("1.5.0"), mesonbuild.__version__'
+          python3 -m pip show meson
+          python3 -c 'import subprocess; v=subprocess.check_output(["meson", "--version"], text=True).strip(); parts=tuple(map(int, v.split(".")[:2])); assert parts >= (1, 5), f"Meson >=1.5.0 required, got {v}"; print(f"Meson version check passed: {v}")'
       - name: Install Android SDK and NDK
         uses: android-actions/setup-android@v4
         with:

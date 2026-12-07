@@ -81,3 +81,7 @@ The prior workflow emitted a literal backslash as a separate argument in the she
 ## M005.4 — Meson minimum version fix
 
 The Turnip job reached Meson configuration but failed because Ubuntu's packaged Meson was 1.3.2 while the checked-out Mesa source requires Meson >= 1.5.0. The workflow now upgrades the user-installed Meson to a version >=1.5.0 and <2.0, prepends `$HOME/.local/bin` to PATH in the installation step, prints the selected executable/version, and asserts the Python package version. This addresses the reported version mismatch; later Mesa configuration options may still need adjustment.
+
+## M005.5 — Meson version-check correction
+
+The Meson installation succeeded and selected Meson 1.12.1. The workflow then failed only because it tried to read `mesonbuild.__version__`, which is not exposed by the installed Python package. The check now obtains the version from the actual executable (`meson --version`) and compares its major/minor components against the required minimum 1.5.0. It also prints `pip show meson` for diagnostics. This fixes the observed validation-script error; Mesa configuration and compilation are still pending.
