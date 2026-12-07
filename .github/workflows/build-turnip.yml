@@ -117,6 +117,37 @@ jobs:
           meson configure build-turnip
           echo "Meson configuration completed."
 
+      - name: Disable unsupported host OpenSSL in Android libarchive subproject
+        run: |
+          set -euxo pipefail
+          # The bundled libarchive Meson subproject accidentally detects the
+          # runner's host OpenSSL via host pkg-config. Those x86_64 headers
+          # cannot be used by the Android ARM64 cross compiler. Archive crypto
+          # is optional for the Turnip driver build, so disable only this
+          # optional libarchive crypto feature in its generated config header.
+          mapfile -t CONFIGS < <(grep -rl --include='config.h' '^#define HAVE_LIBCRYPTO 1$' build-turnip/subprojects || true)
+          printf 'Matching config headers: %s\\n' "${CONFIGS[*]:-none}"
+          if [ "${#CONFIGS[@]}" -eq 0 ]; then
+            echo "No generated libarchive HAVE_LIBCRYPTO config found; refusing unsafe blind edit."
+            find build-turnip/subprojects -maxdepth 4 -type f -name config.h -print
+            exit 1
+          fi
+          for cfg in "${CONFIGS[@]}"; do
+            case "$cfg" in
+              *libarchive*)
+                sed -i 's/^#define HAVE_LIBCRYPTO 1$/\/\* #undef HAVE_LIBCRYPTO \*\//' "$cfg"
+                ;;
+              *)
+                echo "Unexpected crypto config outside libarchive: $cfg"
+                exit 1
+                ;;
+            esac
+          done
+          if grep -rl --include='config.h' '^#define HAVE_LIBCRYPTO 1$' build-turnip/subprojects/libarchive*; then
+            echo "HAVE_LIBCRYPTO is still enabled in libarchive"
+            exit 1
+          fi
+
       - name: Compile Turnip
         run: |
           set -euxo pipefail

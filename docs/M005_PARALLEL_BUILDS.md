@@ -103,3 +103,11 @@ This is a workflow/configuration audit, not a claim that CI has passed. The firs
 ## M006.1 — Missing glslangValidator dependency
 
 The M006 Meson configuration now reaches Mesa 26.3.1 but fails because the build-host program `glslangValidator` is not installed. This is a host-side shader-tool dependency, not an Android NDK compiler issue. The workflow now installs Ubuntu packages `glslang-tools` and `spirv-tools` and verifies `glslangValidator` and `spirv-as` before configuring Mesa. This addresses the exact missing-program error; subsequent Mesa dependency checks may reveal further required host tools.
+
+## M006.2 — Android libarchive OpenSSL cross-build fix
+
+The first actual Ninja compilation started (844 build steps were generated) and failed at bundled `libarchive-3.7.2/libarchive/archive_cryptor.c`: `openssl/evp.h` was missing. The compile command shows an Android NDK compiler but host include paths such as `/usr/include/libxml2`, indicating the bundled subproject detected host-side dependencies during this cross-build. The OpenSSL crypto feature is optional for the Turnip driver build and is not required by the Vulkan driver itself.
+
+The workflow now inspects generated config headers under `build-turnip/subprojects`, and only in libarchive's generated `config.h` changes `HAVE_LIBCRYPTO` from enabled to undefined before compilation. It fails safely if no matching config is found or if the match is outside libarchive. This prevents libarchive from including host OpenSSL headers or compiling its OpenSSL-specific crypto path. It does not remove OpenSSL from Wine or from the Android system; it disables only optional libarchive archive-encryption support in this Mesa build.
+
+The earlier log's `lxml or rnc2rng missing, skipping validation` message is informational and was not the build-stopping error. The actual fatal error was the missing OpenSSL header. Next CI run must confirm that the generated config header is found and that Ninja proceeds past libarchive.
