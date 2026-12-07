@@ -56,3 +56,9 @@ This milestone does not promise 32-bit Windows app support, a working WoW64 envi
 ## M004.1 correction
 
 The first workflow incorrectly required `bin/wine64` after installation. Wine 11 uses a unified `bin/wine` loader, so the post-install assertion failed even though `make install` had copied Wine files. M004.1 corrects the executable path and adds diagnostic listing/version output. The artifact still needs the glibc guest userspace before it can run on Android through Box64.
+
+## M004.1.1 — incremental build cache
+
+GitHub Actions now caches `upstream/wine/build` using the exact upstream Wine commit and the `win64-v1` build configuration in the cache key. On a cache hit, configure state and object files are restored and `make -j2` performs an incremental build. The cache is saved automatically after a successful job.
+
+The first run after enabling the cache still performs a full build and can take a similar amount of time. Later runs with the same Wine commit and build configuration should reuse cached outputs. Changing the upstream commit or cache version causes a cold build. GitHub-hosted runner images and installed dependencies can change, so cache restoration is best-effort rather than a guarantee of zero rebuilds.

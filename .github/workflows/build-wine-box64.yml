@@ -55,6 +55,14 @@ jobs:
             libmpg123-dev libopenal-dev libgsm1-dev libpcap0.8-dev \
             libldap2-dev libkrb5-dev libsdl2-dev
 
+      - name: Restore Wine build cache
+        uses: actions/cache@v4
+        with:
+          path: upstream/wine/build
+          key: wine-build-ubuntu24-${{ steps.revision.outputs.sha }}-win64-v1
+          restore-keys: |
+            wine-build-ubuntu24-${{ steps.revision.outputs.sha }}-win64-
+
       - name: Configure x86_64 Wine
         working-directory: upstream/wine
         run: |
@@ -67,7 +75,10 @@ jobs:
 
       - name: Build Wine
         working-directory: upstream/wine/build
-        run: make -j2
+        run: |
+          set -euo pipefail
+          echo "Building incrementally; restored object files are reused when cache hits."
+          make -j2
 
       - name: Install Wine to staging directory
         working-directory: upstream/wine/build
