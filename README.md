@@ -28,7 +28,7 @@ The intended stack is:
 
 No Winlator or other ready-made PC emulator source is part of the new runtime design. Upstream components must be independently built and their licenses/notices retained.
 
-## Wine for Hatred (M004)\n\nSee `docs/WINE_M004.md`. The planned Wine build is x86_64 Linux Wine 11 unified `wine` loader executed through Box64. A compatible glibc guest userspace is still required.\n\n## Box64 runtime integration\n\nSee `docs/BOX64_INTEGRATION_M0032.md` for the installed path, payload shape and ELF validation.\n\n## Build Box64 for Android ARM64\n\nSee `docs/BOX64_M003.md`. GitHub Actions builds upstream Box64 with Android NDK r26b and uploads an AArch64 artifact. This is not yet a complete Windows game runtime.\n\n## Host tests
+## Combined Wine + glibc Guest RootFS (M004.2)\n\nSee `docs/WINE_M0042.md`. The workflow builds upstream Wine and packages it with a Debian amd64 glibc guest rootfs. Android Box64 execution remains a separate device-validation step.\n\n## Wine for Hatred (M004)\n\nSee `docs/WINE_M004.md`. The planned Wine build is x86_64 Linux Wine 11 unified `wine` loader executed through Box64. A compatible glibc guest userspace is still required.\n\n## Box64 runtime integration\n\nSee `docs/BOX64_INTEGRATION_M0032.md` for the installed path, payload shape and ELF validation.\n\n## Build Box64 for Android ARM64\n\nSee `docs/BOX64_M003.md`. GitHub Actions builds upstream Box64 with Android NDK r26b and uploads an AArch64 artifact. This is not yet a complete Windows game runtime.\n\n## Host tests
 
 ```sh
 cmake -S runtime-core -B runtime-core/build -DCMAKE_BUILD_TYPE=Release
