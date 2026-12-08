@@ -15,7 +15,7 @@ jobs:
             python3-mako python3-yaml python3-ply python3-pycparser bison flex glslang-tools \
             libdrm-dev libexpat1-dev zlib1g-dev libzstd-dev libvulkan-dev libelf-dev \
             libx11-dev libx11-xcb-dev libxcb1-dev libxcb-dri3-dev libxcb-present-dev \
-            libxcb-sync-dev libxcb-xfixes-dev libxcb-randr-dev libxcb-shm-dev libxcb-glx0-dev \
+            libxcb-sync-dev libxcb-xfixes0-dev libxcb-randr0-dev libxcb-shm0-dev libxcb-glx0-dev \
             libxshmfence-dev libxrandr-dev libxext-dev libxfixes-dev libxxf86vm-dev
 
       - name: Fetch newest stable Mesa 25.x
