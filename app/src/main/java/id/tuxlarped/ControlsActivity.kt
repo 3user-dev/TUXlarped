@@ -1,6 +1,7 @@
 package id.tuxlarped
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -97,11 +98,19 @@ class ControlsActivity : Activity() {
         page.addView(text("GLOBAL TOUCH SETTINGS", 10, muted, true)); page.addView(space(8))
         slider(page, "BUTTON SIZE", "button_size", 60, 140, 100)
         slider(page, "OPACITY", "button_opacity", 35, 100, 85)
+        val autofire = Switch(this).apply {
+            text = "AIM STICK AUTO-FIRE"; textSize = 13f; setTextColor(white)
+            isChecked = prefs.getBoolean("aim_autofire", true)
+            setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("aim_autofire", checked).apply() }
+        }
+        page.addView(autofire); page.addView(space(4))
+        page.addView(text("Hold the aim stick at full deflection to shoot, like a twin-stick shooter.", 10, muted, false))
+        page.addView(space(14))
         page.addView(button("RESET CONTROL LAYOUT", false) {
             prefs.edit().clear().apply(); mode = "foot"; render()
         })
         page.addView(space(14))
-        page.addView(text("M008 stores these profiles. Live in-game overlay detection and input injection are a later runtime milestone.", 10, muted, false))
+        page.addView(text("Live overlay: use the mode chips at the top of the overlay (MENU / SCENE / FOOT / CAR). Automatic game-state detection comes later.", 10, muted, false))
         refreshControls(tabs)
     }
 
@@ -126,7 +135,33 @@ class ControlsActivity : Activity() {
             }
             controls.addView(check)
             controls.addView(text(item.hint, 10, muted, false).apply { setPadding(dp(32), 0, 0, dp(6)) })
+            if (ControlsView.DEFAULT_KEYS.containsKey(item.id)) {
+                val current = ControlsView.keyFor(prefs, item.id)
+                controls.addView(button("KEY: $current  (TAP TO CHANGE)", false) { chooseKey(item.id, item.title) }
+                    .apply { layoutParams = LinearLayout.LayoutParams(-1, dp(40)) })
+                controls.addView(space(6))
+            }
         }
+    }
+
+    private val keyChoices = listOf(
+        "mouse1", "mouse2", "mouse3", "wheelup", "wheeldown",
+        "space", "Shift_L", "Control_L", "Alt_L", "Tab", "Escape", "Return", "BackSpace",
+        "q", "w", "e", "r", "t", "f", "g", "h", "c", "v", "x", "z", "b", "m", "n",
+        "1", "2", "3", "4", "5", "F1", "F2", "F3", "F4"
+    )
+
+    private fun chooseKey(id: String, title: String) {
+        AlertDialog.Builder(this).setTitle(title)
+            .setItems(keyChoices.toTypedArray()) { _, which ->
+                prefs.edit().putString("key_$id", keyChoices[which]).apply()
+                render()
+            }
+            .setNeutralButton("DEFAULT") { _, _ ->
+                prefs.edit().remove("key_$id").apply()
+                render()
+            }
+            .setNegativeButton("CANCEL", null).show()
     }
 
     private fun slider(parent: LinearLayout, title: String, key: String, min: Int, max: Int, default: Int) {

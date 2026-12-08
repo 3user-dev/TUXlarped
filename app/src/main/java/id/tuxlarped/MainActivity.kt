@@ -3,17 +3,21 @@ package id.tuxlarped
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import java.io.File
 
 class MainActivity : Activity() {
@@ -42,7 +46,7 @@ class MainActivity : Activity() {
 
         val brand = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         brand.addView(txt("TUXLARPED", 19, white, true), LinearLayout.LayoutParams(0, -2, 1f))
-        brand.addView(txt("ANDROID / M008", 10, red, true))
+        brand.addView(txt("ANDROID / M009", 10, red, true))
         page.addView(brand)
         page.addView(space(34))
         page.addView(txt("ONE GAME. NO DISTRACTIONS.", 12, muted, true))
@@ -73,10 +77,16 @@ class MainActivity : Activity() {
         page.addView(btn("TOUCH CONTROL EDITOR", false) {
             startActivity(Intent(this, ControlsActivity::class.java))
         })
+        page.addView(space(10))
+        page.addView(btn("START LIVE CONTROLS", true) { startLiveControls() })
+        page.addView(space(10))
+        page.addView(btn("STOP LIVE CONTROLS", false) {
+            stopService(Intent(this, OverlayService::class.java))
+        })
         page.addView(space(28))
         page.addView(txt("HATRED ONLY  •  TUXLARPED", 10, muted, true))
         page.addView(space(5))
-        page.addView(txt("M008 launcher shell. Runtime execution and live overlay are not wired yet.", 10, muted, false))
+        page.addView(txt("M009: live touch controls work with the Termux runtime (VNC + input bridge). In-app runtime launch is not wired yet.", 10, muted, false))
         refreshStatus()
     }
 
@@ -125,6 +135,24 @@ class MainActivity : Activity() {
         else "Runtime files were detected. The Android-to-Box64/Wine launch bridge is not part of M008 yet."
         AlertDialog.Builder(this).setTitle("Runtime not ready").setMessage(message)
             .setPositiveButton("OK", null).show()
+    }
+
+    private fun startLiveControls() {
+        if (!Settings.canDrawOverlays(this)) {
+            AlertDialog.Builder(this).setTitle("Permission needed")
+                .setMessage("Allow 'Display over other apps' for TUXlarped, then press START LIVE CONTROLS again.")
+                .setPositiveButton("OPEN SETTINGS") { _, _ ->
+                    startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                }
+                .setNegativeButton("CANCEL", null).show()
+            return
+        }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 702)
+        }
+        startService(Intent(this, OverlayService::class.java))
+        Toast.makeText(this, "Controls started. Open your VNC viewer.", Toast.LENGTH_LONG).show()
     }
 
     private fun card() = LinearLayout(this).apply {
