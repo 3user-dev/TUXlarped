@@ -1,0 +1,76 @@
+name: Build Turnip glibc arm64 for TUXlarped
+
+on:
+  workflow_dispatch:
+
+jobs:
+  turnip-glibc:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    steps:
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential meson ninja-build pkg-config git cmake \
+            python3-mako python3-yaml python3-ply python3-pycparser bison flex glslang-tools \
+            libdrm-dev libexpat1-dev zlib1g-dev libzstd-dev libvulkan-dev libelf-dev \
+            libx11-dev libx11-xcb-dev libxcb1-dev libxcb-dri3-dev libxcb-present-dev \
+            libxcb-sync-dev libxcb-xfixes-dev libxcb-randr-dev libxcb-shm-dev libxcb-glx0-dev \
+            libxshmfence-dev libxrandr-dev libxext-dev libxfixes-dev libxxf86vm-dev
+
+      - name: Fetch newest stable Mesa 25.x
+        run: |
+          TAG=$(git ls-remote --tags --refs https://gitlab.freedesktop.org/mesa/mesa.git 'mesa-25.*' | sed 's|.*refs/tags/||' | grep -v -E 'rc|branchpoint' | sort -V | tail -1)
+          echo "Mesa tag: $TAG"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          git clone --depth 1 --branch "$TAG" https://gitlab.freedesktop.org/mesa/mesa.git
+
+      - name: Configure (Turnip, KGSL only, X11 WSI)
+        working-directory: mesa
+        run: |
+          meson setup build -Dprefix=/usr -Dbuildtype=release -Dplatforms=x11 \
+            -Dgallium-drivers= -Dvulkan-drivers=freedreno -Dfreedreno-kmds=kgsl \
+            -Dvulkan-layers= -Dllvm=disabled -Dglx=disabled -Degl=disabled -Dgbm=disabled \
+            -Dopengl=false -Dlmsensors=disabled -Dvalgrind=disabled \
+          || { echo "RETRY with minimal options"; rm -rf build; \
+               meson setup build -Dprefix=/usr -Dbuildtype=release -Dplatforms=x11 \
+               -Dgallium-drivers= -Dvulkan-drivers=freedreno -Dfreedreno-kmds=kgsl; }
+
+      - name: Build
+        working-directory: mesa
+        run: ninja -C build -j"$(nproc)"
+
+      - name: Install to staging dir
+        working-directory: mesa
+        run: DESTDIR="$GITHUB_WORKSPACE/out" ninja -C build install
+
+      - name: Package
+        run: |
+          D=tux-turnip
+          mkdir -p "$D/lib"
+          LIB=$(find out -name 'libvulkan_freedreno.so' | head -1)
+          [ -n "$LIB" ] || { echo "libvulkan_freedreno.so not found"; find out | head -60; exit 1; }
+          cp "$LIB" "$D/lib/"
+          J=$(find out -name 'freedreno_icd*.json' | head -1)
+          [ -n "$J" ] && cp "$J" "$D/" || true
+          cp -L /usr/lib/aarch64-linux-gnu/libvulkan.so.1 "$D/lib/libvulkan.so.1"
+          ldd "$D/lib/libvulkan_freedreno.so" | tee "$D/ldd.txt"
+          for l in $(ldd "$D/lib/libvulkan_freedreno.so" | awk '/=> \//{print $3}'); do
+            case "$(basename "$l")" in
+              libc.so*|libm.so*|libdl.so*|libpthread.so*|librt.so*|ld-linux*) ;;
+              *) cp -L "$l" "$D/lib/" ;;
+            esac
+          done
+          for l in $(ldd "$D/lib/libvulkan.so.1" | awk '/=> \//{print $3}'); do
+            case "$(basename "$l")" in
+              libc.so*|libm.so*|libdl.so*|libpthread.so*|librt.so*|ld-linux*) ;;
+              *) cp -Ln "$l" "$D/lib/" 2>/dev/null || true ;;
+            esac
+          done
+          echo "mesa $TAG" > "$D/VERSION.txt"
+          ls -la "$D/lib"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TUXlarped-turnip-glibc-arm64
+          path: tux-turnip
