@@ -17,6 +17,7 @@ jobs:
             libx11-dev libx11-xcb-dev libxcb1-dev libxcb-dri3-dev libxcb-present-dev \
             libxcb-sync-dev libxcb-xfixes0-dev libxcb-randr0-dev libxcb-shm0-dev libxcb-glx0-dev \
             libxshmfence-dev libxrandr-dev libxext-dev libxfixes-dev libxxf86vm-dev
+          sudo pip3 install --break-system-packages "meson>=1.4"
 
       - name: Fetch newest stable Mesa 25.x
         run: |
