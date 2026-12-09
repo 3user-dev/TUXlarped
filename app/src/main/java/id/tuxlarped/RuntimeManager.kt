@@ -378,7 +378,14 @@ object RuntimeManager {
         if (marker.exists()) return "Prefix ready."
         val (code, out) = runWine(ctx, listOf("wineboot", "--init"), 240)
         val sys32 = File(p.prefix, "drive_c/windows/system32")
-        if (!sys32.exists()) return "Prefix creation failed (exit $code):\n$out"
+        if (!sys32.exists()) {
+            val (c2, o2) = runWine(ctx, listOf("wineboot", "--init"), 240, mapOf("BOX64_LOG" to "2"))
+            val keep = Regex("exec|loader|error|cannot|not found|failed|sig|preload|permission|denied|enoent|eacces|box64path", RegexOption.IGNORE_CASE)
+            val tail = o2.lines()
+                .filter { keep.containsMatchIn(it) && !it.contains("Using native") && !it.contains("Using emulated") }
+                .takeLast(30).joinToString("\n")
+            return "Prefix creation failed (exit $code):\n$out\n\n--- Box64 log (exit $c2) ---\n$tail"
+        }
         val dll = File(p.dxvk, "x64")
         var copied = 0
         for (name in listOf("d3d9.dll", "d3d10core.dll", "d3d11.dll", "dxgi.dll")) {
