@@ -100,6 +100,8 @@ class MainActivity : Activity() {
         runtime.addView(installButton)
         runtime.addView(space(8))
         runtime.addView(btn("RUNTIME SELF-TEST", false) { selfTest() })
+        runtime.addView(space(8))
+        runtime.addView(btn("EXEC DIAGNOSTICS", false) { execDiag() })
         page.addView(runtime)
         page.addView(space(14))
 
@@ -233,6 +235,22 @@ class MainActivity : Activity() {
             runOnUiThread {
                 AlertDialog.Builder(this).setTitle(if (code == 0 && out.contains("wine")) "SELF-TEST PASSED" else "SELF-TEST RESULT")
                     .setMessage(text.takeLast(3000)).setPositiveButton("OK", null).show()
+            }
+        }.start()
+    }
+
+    private fun execDiag() {
+        if (!RuntimeManager.isInstalled(this)) {
+            Toast.makeText(this, "Download the runtime first.", Toast.LENGTH_LONG).show()
+            return
+        }
+        Toast.makeText(this, "Running diagnostics...", Toast.LENGTH_SHORT).show()
+        val app = applicationContext
+        Thread {
+            val text = try { RuntimeManager.execDiagnostics(app) } catch (e: Exception) { "Diagnostics error: ${e.message}" }
+            runOnUiThread {
+                AlertDialog.Builder(this).setTitle("EXEC DIAGNOSTICS")
+                    .setMessage(text.takeLast(3500)).setPositiveButton("OK", null).show()
             }
         }.start()
     }

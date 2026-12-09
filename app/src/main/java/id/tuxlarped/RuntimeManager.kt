@@ -342,6 +342,77 @@ object RuntimeManager {
         }
     }
 
+    /** Reads the PT_INTERP string of an ELF64 file (little endian). */
+    private fun readInterp(f: File): String? = try {
+        RandomAccessFile(f, "r").use { raf ->
+            val hdr = ByteArray(64)
+            raf.readFully(hdr)
+            val h = java.nio.ByteBuffer.wrap(hdr).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            val phoff = h.getLong(32)
+            val phentsize = h.getShort(54).toInt() and 0xffff
+            val phnum = h.getShort(56).toInt() and 0xffff
+            var result: String? = null
+            for (i in 0 until phnum) {
+                raf.seek(phoff + i.toLong() * phentsize)
+                val ph = ByteArray(56)
+                raf.readFully(ph)
+                val b = java.nio.ByteBuffer.wrap(ph).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                if (b.getInt(0) == 3) {
+                    val off = b.getLong(8)
+                    val sz = b.getLong(32).toInt()
+                    raf.seek(off)
+                    val str = ByteArray(sz)
+                    raf.readFully(str)
+                    result = String(str).trimEnd('\u0000')
+                    break
+                }
+            }
+            result
+        }
+    } catch (e: Exception) {
+        "error: ${e.message}"
+    }
+
+    private fun tryExec(ctx: Context, cmd: List<String>): String {
+        return try {
+            val pb = ProcessBuilder(cmd)
+            pb.redirectErrorStream(true)
+            pb.environment().remove("LD_PRELOAD")
+            pb.environment().putAll(buildEnv(ctx))
+            val pr = pb.start()
+            val done = pr.waitFor(20, java.util.concurrent.TimeUnit.SECONDS)
+            if (!done) {
+                pr.destroyForcibly()
+                "timeout"
+            } else {
+                "exit=${pr.exitValue()} " + pr.inputStream.bufferedReader().readText().trim().take(160).replace("\n", " | ")
+            }
+        } catch (e: Exception) {
+            "FAIL: ${e.message}"
+        }
+    }
+
+    /** Tries several ways of starting box64 and reports which ones Android allows. */
+    fun execDiagnostics(ctx: Context): String {
+        val p = Paths(ctx)
+        fixExec(p)
+        val sb = StringBuilder()
+        sb.append(diagnose(ctx)).append("\n")
+        val interp = readInterp(p.box64)
+        sb.append("box64 PT_INTERP: ").append(interp).append("\n")
+        if (interp != null && !interp.startsWith("error")) {
+            val f = File(interp)
+            sb.append("  interp exists=${f.exists()} canExec=${f.canExecute()}\n")
+        }
+        val ld = File(p.glibc, "lib/ld-linux-aarch64.so.1").path
+        val libPath = buildEnv(ctx)["LD_LIBRARY_PATH"] ?: ""
+        sb.append("\n1) direct box64: ").append(tryExec(ctx, listOf(p.box64.path, "--version"))).append("\n")
+        sb.append("2) loader + box64: ").append(tryExec(ctx, listOf(ld, "--library-path", libPath, p.box64.path, "--version"))).append("\n")
+        sb.append("3) loader alone: ").append(tryExec(ctx, listOf(ld, "--version"))).append("\n")
+        sb.append("4) via sh: ").append(tryExec(ctx, listOf("/system/bin/sh", "-c", "${p.box64.path} --version 2>&1"))).append("\n")
+        return sb.toString()
+    }
+
     /** Human-readable report for "cannot execute" problems. */
     fun diagnose(ctx: Context): String {
         val p = Paths(ctx)
