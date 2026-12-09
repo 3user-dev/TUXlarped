@@ -1,8 +1,10 @@
 package id.tuxlarped
 
 import android.content.Context
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.system.Os
 import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.File
@@ -265,21 +267,44 @@ object RuntimeManager {
         val p = Paths(ctx)
         if (!p.marker.exists()) return Pair(-1, "Runtime is not installed.")
         if (!p.box64.exists()) return Pair(-1, "Missing ${p.box64.path}")
-        val cmd = ArrayList<String>()
-        cmd.add(p.box64.path)
-        cmd.add(p.wine.path)
-        cmd.addAll(args)
-        val pb = ProcessBuilder(cmd)
-        pb.redirectErrorStream(true)
-        pb.directory(p.home)
-        val env = pb.environment()
-        env.remove("LD_PRELOAD")
-        env.putAll(buildEnv(ctx))
-        val proc = try {
-            pb.start()
-        } catch (e: Exception) {
-            return Pair(-2, "Cannot start runtime: ${e.message}\n(Android may block executing files from app storage.)")
+        fixExec(p)
+        val env0 = buildEnv(ctx)
+        val libPath = env0["LD_LIBRARY_PATH"] ?: ""
+
+        fun builder(viaLoader: Boolean): ProcessBuilder {
+            val cmd = ArrayList<String>()
+            if (viaLoader) {
+                cmd.add(File(p.glibc, "lib/ld-linux-aarch64.so.1").path)
+                cmd.add("--library-path")
+                cmd.add(libPath)
+            }
+            cmd.add(p.box64.path)
+            cmd.add(p.wine.path)
+            cmd.addAll(args)
+            val pb = ProcessBuilder(cmd)
+            pb.redirectErrorStream(true)
+            pb.directory(p.home)
+            val env = pb.environment()
+            env.remove("LD_PRELOAD")
+            env.putAll(env0)
+            return pb
         }
+
+        var started: Process? = null
+        var firstError = ""
+        try {
+            started = builder(false).start()
+        } catch (e: Exception) {
+            firstError = e.message ?: ""
+        }
+        if (started == null) {
+            try {
+                started = builder(true).start()
+            } catch (e: Exception) {
+                return Pair(-2, "Cannot start runtime.\nDirect start: $firstError\nVia loader: ${e.message}\n\n" + diagnose(ctx))
+            }
+        }
+        val proc: Process = started ?: return Pair(-2, "Cannot start runtime.")
         val lines = ArrayList<String>()
         val reader = Thread {
             try {
@@ -303,6 +328,47 @@ object RuntimeManager {
         reader.join(2000)
         val text = synchronized(lines) { lines.joinToString("\n") }
         return Pair(if (finished) proc.exitValue() else -3, text)
+    }
+
+    private fun fixExec(p: Paths) {
+        val dirs = listOf(File(p.glibc, "bin"), File(p.rootfs, "opt/tuxlarped/wine/bin"))
+        for (d in dirs) {
+            d.listFiles()?.forEach { f ->
+                if (f.isFile) try { Os.chmod(f.path, 493) } catch (_: Exception) {}
+            }
+        }
+        File(p.glibc, "lib").listFiles()?.forEach { f ->
+            if (f.name.startsWith("ld-")) try { Os.chmod(f.path, 493) } catch (_: Exception) {}
+        }
+    }
+
+    /** Human-readable report for "cannot execute" problems. */
+    fun diagnose(ctx: Context): String {
+        val p = Paths(ctx)
+        val sb = StringBuilder()
+        sb.append("targetSdk=${ctx.applicationInfo.targetSdkVersion}  android=${Build.VERSION.SDK_INT}  ${Build.MANUFACTURER} ${Build.MODEL}\n")
+        try {
+            sb.append("selinux: ${File("/proc/self/attr/current").readText().trim()}\n")
+        } catch (e: Exception) {
+            sb.append("selinux: unreadable\n")
+        }
+        val ld = File(p.glibc, "lib/ld-linux-aarch64.so.1")
+        for (f in listOf(p.box64, ld, p.wine)) {
+            sb.append(f.path.removePrefix(p.root.path)).append(": exists=").append(f.exists())
+                .append(" canExec=").append(f.canExecute())
+            try {
+                sb.append(" mode=").append(Integer.toOctalString(Os.stat(f.path).st_mode))
+            } catch (_: Exception) {
+            }
+            sb.append("\n")
+        }
+        try {
+            val pr = ProcessBuilder("ls", "-ldZ", p.box64.path, ld.path, p.root.path).redirectErrorStream(true).start()
+            sb.append(pr.inputStream.bufferedReader().readText())
+            pr.waitFor()
+        } catch (_: Exception) {
+        }
+        return sb.toString()
     }
 
     /** Creates the Wine prefix on first use and copies DXVK DLLs into it. */
