@@ -1,10 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-    <application android:allowBackup="false" android:label="TUXlarped"
+    <application android:allowBackup="false" android:requestLegacyExternalStorage="true" android:label="TUXlarped"
         android:theme="@style/AppTheme" android:supportsRtl="true">
         <activity android:name=".ControlsActivity" android:exported="false"/>
         <activity android:name=".MainActivity" android:exported="true">

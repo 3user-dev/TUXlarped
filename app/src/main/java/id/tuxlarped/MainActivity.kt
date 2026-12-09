@@ -15,24 +15,52 @@ import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import java.io.File
 
 class MainActivity : Activity() {
+    companion object {
+        private var askedThisProcess = false
+        private const val REQ_STORAGE = 703
+        private const val SDCARD = "/storage/emulated/0"
+    }
+
     private val prefs by lazy { getSharedPreferences("tuxlarped", MODE_PRIVATE) }
-    private var gameUri: String? = null
+    private var gamePath: String? = null
     private lateinit var gameLabel: TextView
     private lateinit var runtimeLabel: TextView
+    private lateinit var runtimeDetail: TextView
+    private lateinit var progress: ProgressBar
+    private lateinit var installButton: Button
     private val red = Color.rgb(229, 57, 53)
     private val white = Color.WHITE
     private val muted = Color.rgb(155, 155, 155)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        gameUri = prefs.getString("hatred_uri", null)
+        gamePath = prefs.getString("hatred_path", null)
         render()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        RuntimeManager.listener = { refreshStatus() }
+        refreshStatus()
+        if (!RuntimeManager.isInstalled(this) && !RuntimeManager.running && !askedThisProcess) {
+            askedThisProcess = true
+            AlertDialog.Builder(this).setTitle("First launch")
+                .setMessage("TUXlarped needs to download its runtime (Box64, Wine, DXVK, Vulkan driver, about 1-2 GB). Use Wi-Fi if you can. Download now?")
+                .setPositiveButton("DOWNLOAD") { _, _ -> RuntimeManager.install(this) }
+                .setNegativeButton("LATER", null).show()
+        }
+    }
+
+    override fun onPause() {
+        RuntimeManager.listener = null
+        super.onPause()
     }
 
     private fun render() {
@@ -46,7 +74,7 @@ class MainActivity : Activity() {
 
         val brand = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         brand.addView(txt("TUXLARPED", 19, white, true), LinearLayout.LayoutParams(0, -2, 1f))
-        brand.addView(txt("ANDROID / M009", 10, red, true))
+        brand.addView(txt("ANDROID / M010", 10, red, true))
         page.addView(brand)
         page.addView(space(34))
         page.addView(txt("ONE GAME. NO DISTRACTIONS.", 12, muted, true))
@@ -60,7 +88,18 @@ class MainActivity : Activity() {
         runtimeLabel = txt("", 17, red, true)
         runtime.addView(runtimeLabel)
         runtime.addView(space(6))
-        runtime.addView(txt("Box64  /  Wine  /  DXVK  /  Vulkan bridge", 11, muted, false))
+        runtimeDetail = txt("", 11, muted, false)
+        runtime.addView(runtimeDetail)
+        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            visibility = View.GONE
+        }
+        runtime.addView(progress, LinearLayout.LayoutParams(-1, dp(14)))
+        runtime.addView(space(8))
+        installButton = btn("DOWNLOAD RUNTIME", true) { RuntimeManager.install(this) }
+        runtime.addView(installButton)
+        runtime.addView(space(8))
+        runtime.addView(btn("RUNTIME SELF-TEST", false) { selfTest() })
         page.addView(runtime)
         page.addView(space(14))
 
@@ -69,7 +108,7 @@ class MainActivity : Activity() {
         gameLabel = txt("", 13, white, false)
         game.addView(gameLabel)
         game.addView(space(10))
-        game.addView(btn("SELECT HATRED.EXE", false) { chooseGame() })
+        game.addView(btn("SELECT HATRED.EXE", false) { pickGame() })
         page.addView(game)
         page.addView(space(20))
         page.addView(btn("START HATRED", true) { startHatred() })
@@ -77,8 +116,10 @@ class MainActivity : Activity() {
         page.addView(btn("TOUCH CONTROL EDITOR", false) {
             startActivity(Intent(this, ControlsActivity::class.java))
         })
-        page.addView(space(10))
-        page.addView(btn("START LIVE CONTROLS", true) { startLiveControls() })
+        page.addView(space(18))
+        page.addView(txt("TERMUX MODE (TEMPORARY)", 10, muted, true))
+        page.addView(space(6))
+        page.addView(btn("START LIVE CONTROLS", false) { startLiveControls() })
         page.addView(space(10))
         page.addView(btn("STOP LIVE CONTROLS", false) {
             stopService(Intent(this, OverlayService::class.java))
@@ -86,54 +127,124 @@ class MainActivity : Activity() {
         page.addView(space(28))
         page.addView(txt("HATRED ONLY  •  TUXLARPED", 10, muted, true))
         page.addView(space(5))
-        page.addView(txt("M009: live touch controls work with the Termux runtime (VNC + input bridge). In-app runtime launch is not wired yet.", 10, muted, false))
+        page.addView(txt("M010: runtime installs itself on first launch and runs inside the app. The in-app game screen is the next milestone.", 10, muted, false))
         refreshStatus()
     }
 
     private fun refreshStatus() {
-        val root = File(filesDir, "tux-runtime")
-        val required = listOf(File(root, "manifest.json"), File(root, "bin/box64"), File(root, "wine/bin/wine"))
-        val ready = required.all { it.exists() }
-        runtimeLabel.text = if (ready) "FILES DETECTED — BRIDGE PENDING" else "RUNTIME NOT INSTALLED"
-        runtimeLabel.setTextColor(if (ready) Color.rgb(255, 190, 70) else red)
-        gameLabel.text = if (gameUri.isNullOrBlank()) "No Hatred executable selected"
-            else Uri.parse(gameUri).lastPathSegment ?: "Hatred executable selected"
+        if (!::runtimeLabel.isInitialized) return
+        val installed = RuntimeManager.isInstalled(this)
+        val running = RuntimeManager.running
+        when {
+            running -> {
+                runtimeLabel.text = "INSTALLING..."
+                runtimeLabel.setTextColor(Color.rgb(255, 190, 70))
+                runtimeDetail.text = RuntimeManager.statusText
+                progress.visibility = View.VISIBLE
+                progress.progress = RuntimeManager.percent
+            }
+            installed -> {
+                runtimeLabel.text = "RUNTIME READY"
+                runtimeLabel.setTextColor(Color.rgb(102, 204, 102))
+                runtimeDetail.text = "Box64  /  Wine  /  DXVK  /  Turnip Vulkan"
+                progress.visibility = View.GONE
+            }
+            else -> {
+                runtimeLabel.text = "RUNTIME NOT INSTALLED"
+                runtimeLabel.setTextColor(red)
+                runtimeDetail.text = RuntimeManager.statusText.ifBlank { "Press DOWNLOAD RUNTIME (about 1-2 GB)." }
+                progress.visibility = View.GONE
+            }
+        }
+        installButton.visibility = if (installed || running) View.GONE else View.VISIBLE
+        gameLabel.text = if (gamePath.isNullOrBlank()) "No Hatred executable selected" else gamePath
     }
 
-    private fun chooseGame() {
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "*/*"
+    // ---------- game picker (plain file browser, no other apps needed) ----------
+
+    private fun pickGame() {
+        if (Build.VERSION.SDK_INT >= 23 &&
+            checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE), REQ_STORAGE)
+            return
         }
-        startActivityForResult(intent, 701)
+        val saved = File(prefs.getString("browse_dir", SDCARD) ?: SDCARD)
+        browse(if (saved.isDirectory) saved else File(SDCARD))
     }
 
-    @Deprecated("Kept dependency-free for the first launcher milestone")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 701 && resultCode == RESULT_OK) {
-            val uri = data?.data ?: return
-            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            catch (_: SecurityException) {}
-            gameUri = uri.toString()
-            prefs.edit().putString("hatred_uri", gameUri).apply()
-            refreshStatus()
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_STORAGE) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) pickGame()
+            else Toast.makeText(this, "Storage permission is needed to find the game files.", Toast.LENGTH_LONG).show()
         }
+    }
+
+    private fun browse(dir: File) {
+        prefs.edit().putString("browse_dir", dir.path).apply()
+        val list = (dir.listFiles() ?: emptyArray<File>())
+            .filter { it.isDirectory || it.name.endsWith(".exe", ignoreCase = true) }
+            .sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase() }))
+        val names = ArrayList<String>()
+        val targets = ArrayList<File>()
+        val parent = dir.parentFile
+        if (parent != null && dir.path != SDCARD) {
+            names.add(".. (up)")
+            targets.add(parent)
+        }
+        for (f in list) {
+            names.add(if (f.isDirectory) f.name + "/" else f.name)
+            targets.add(f)
+        }
+        AlertDialog.Builder(this).setTitle(dir.path)
+            .setItems(names.toTypedArray()) { _, i ->
+                val f = targets[i]
+                if (f.isDirectory) {
+                    browse(f)
+                } else {
+                    gamePath = f.path
+                    prefs.edit().putString("hatred_path", f.path).apply()
+                    refreshStatus()
+                }
+            }
+            .setNegativeButton("CANCEL", null).show()
+    }
+
+    // ---------- runtime actions ----------
+
+    private fun selfTest() {
+        if (!RuntimeManager.isInstalled(this)) {
+            Toast.makeText(this, "Download the runtime first.", Toast.LENGTH_LONG).show()
+            return
+        }
+        Toast.makeText(this, "Running self-test, this can take a minute...", Toast.LENGTH_LONG).show()
+        val app = applicationContext
+        Thread {
+            val prefixInfo = try { RuntimeManager.preparePrefix(app) } catch (e: Exception) { "Prefix error: ${e.message}" }
+            val (code, out) = RuntimeManager.runWine(app, listOf("--version"), 90)
+            val text = "Exit code: $code\n\n$out\n\n$prefixInfo"
+            runOnUiThread {
+                AlertDialog.Builder(this).setTitle(if (code == 0 && out.contains("wine")) "SELF-TEST PASSED" else "SELF-TEST RESULT")
+                    .setMessage(text.takeLast(3000)).setPositiveButton("OK", null).show()
+            }
+        }.start()
     }
 
     private fun startHatred() {
-        if (gameUri.isNullOrBlank()) {
-            AlertDialog.Builder(this).setTitle("Hatred executable required")
-                .setMessage("Select your legally obtained Hatred executable first.")
-                .setPositiveButton("SELECT") { _, _ -> chooseGame() }.setNegativeButton("CANCEL", null).show()
+        if (!RuntimeManager.isInstalled(this)) {
+            AlertDialog.Builder(this).setTitle("Runtime not installed")
+                .setMessage("The runtime downloads on first launch. Press DOWNLOAD RUNTIME and wait until it says RUNTIME READY.")
+                .setPositiveButton("OK", null).show()
             return
         }
-        val root = File(filesDir, "tux-runtime")
-        val needed = listOf(File(root, "manifest.json"), File(root, "bin/box64"), File(root, "wine/bin/wine"))
-        val message = if (needed.any { !it.exists() })
-            "The launcher is installed, but the Box64/Wine runtime has not been imported into app-private storage."
-        else "Runtime files were detected. The Android-to-Box64/Wine launch bridge is not part of M008 yet."
-        AlertDialog.Builder(this).setTitle("Runtime not ready").setMessage(message)
+        if (gamePath.isNullOrBlank()) {
+            AlertDialog.Builder(this).setTitle("Hatred executable required")
+                .setMessage("Select your legally obtained Hatred executable first (Hatred-Win64-Shipping.exe).")
+                .setPositiveButton("SELECT") { _, _ -> pickGame() }.setNegativeButton("CANCEL", null).show()
+            return
+        }
+        AlertDialog.Builder(this).setTitle("Almost there")
+            .setMessage("Runtime and game are ready. The in-app game screen (own display server) is the next milestone, so the game cannot be shown inside the launcher yet.")
             .setPositiveButton("OK", null).show()
     }
 
