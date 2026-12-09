@@ -221,7 +221,14 @@ class MainActivity : Activity() {
         val app = applicationContext
         Thread {
             val prefixInfo = try { RuntimeManager.preparePrefix(app) } catch (e: Exception) { "Prefix error: ${e.message}" }
-            val (code, out) = RuntimeManager.runWine(app, listOf("--version"), 90)
+            var (code, out) = RuntimeManager.runWine(app, listOf("--version"), 90)
+            if (code != 0) {
+                val (c2, o2) = RuntimeManager.runWine(app, listOf("--version"), 90, mapOf("BOX64_LOG" to "1"))
+                val keep = Regex("error|cannot|not found|failed|sig|dlopen|wine|unwind|missing", RegexOption.IGNORE_CASE)
+                val filtered = o2.lines().filter { keep.containsMatchIn(it) && !it.contains("Using native") && !it.contains("Using emulated") }
+                code = c2
+                out = out + "\n\n--- Box64 log (filtered) ---\n" + filtered.takeLast(25).joinToString("\n")
+            }
             val text = "Exit code: $code\n\n$out\n\n$prefixInfo"
             runOnUiThread {
                 AlertDialog.Builder(this).setTitle(if (code == 0 && out.contains("wine")) "SELF-TEST PASSED" else "SELF-TEST RESULT")

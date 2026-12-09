@@ -247,7 +247,7 @@ object RuntimeManager {
         )
         return linkedMapOf(
             "LD_LIBRARY_PATH" to "${gpuLib.path}:${File(p.glibc, "lib").path}",
-            "BOX64_LD_LIBRARY_PATH" to "$r/lib/x86_64-linux-gnu:$r/usr/lib/x86_64-linux-gnu:$r/lib64:$r/usr/lib64:$r/opt/tuxlarped/wine/lib",
+            "BOX64_LD_LIBRARY_PATH" to "$r/lib/x86_64-linux-gnu:$r/usr/lib/x86_64-linux-gnu:$r/lib64:$r/usr/lib64:$r/opt/tuxlarped/wine/lib:${File(p.glibc, "lib/box64-x86_64-linux-gnu").path}",
             "BOX64_PATH" to "$r/opt/tuxlarped/wine/bin:$r/usr/bin:$r/bin",
             "BOX64_LOG" to "0",
             "WINEPREFIX" to p.prefix.path,
@@ -263,12 +263,12 @@ object RuntimeManager {
     }
 
     /** Runs box64 + wine with the given arguments, returns combined output (last ~200 lines) and exit code. */
-    fun runWine(ctx: Context, args: List<String>, timeoutSec: Long = 120): Pair<Int, String> {
+    fun runWine(ctx: Context, args: List<String>, timeoutSec: Long = 120, extraEnv: Map<String, String> = emptyMap()): Pair<Int, String> {
         val p = Paths(ctx)
         if (!p.marker.exists()) return Pair(-1, "Runtime is not installed.")
         if (!p.box64.exists()) return Pair(-1, "Missing ${p.box64.path}")
         fixExec(p)
-        val env0 = buildEnv(ctx)
+        val env0 = buildEnv(ctx) + extraEnv
         val libPath = env0["LD_LIBRARY_PATH"] ?: ""
 
         fun builder(viaLoader: Boolean): ProcessBuilder {
