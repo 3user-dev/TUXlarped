@@ -118,6 +118,7 @@ jobs:
               libvulkan1 libgl1 libwayland-client0 libwayland-egl1 \
               libasound2 libmpg123-0 libopenal1 libgsm1 libpcap0.8 \
               libldap-2.5-0 libkrb5-3 libsdl2-2.0-0 \
+              libunwind8 libgstreamer1.0-0 libgstreamer-plugins-base1.0-0 \
               procps xz-utils xkb-data
 
           sudo mkdir -p "$ROOT/opt"
@@ -129,6 +130,27 @@ jobs:
           sudo rm -rf "$ROOT/var/lib/apt/lists/"* \
             "$ROOT/var/cache/apt/archives/"* \
             "$ROOT/tmp/"* "$ROOT/var/tmp/"*
+
+          # Wine is built on Ubuntu but runs on Debian: every ELF it ships must find all of its
+          # shared libraries inside the Debian guest. Report ALL missing ones at once.
+          cat > "$GITHUB_WORKSPACE/check-libs.sh" <<'CHECK'
+          #!/bin/sh
+          find /opt/tux-wine -type f -exec sh -c '
+            for f; do
+              head -c 4 "$f" | grep -qa ELF || continue
+              ldd "$f" 2>/dev/null | grep "not found" | sed "s|^|$f: |"
+            done' sh {} + > /tmp/missing-libs.txt
+          if [ -s /tmp/missing-libs.txt ]; then
+            echo "Missing shared libraries in the Debian guest (add the Debian packages that provide them):"
+            sed 's/^.*: *\(.*\) => not found/\1/' /tmp/missing-libs.txt | sort -u
+            echo "--- first offending files:"
+            head -n 20 /tmp/missing-libs.txt
+            exit 1
+          fi
+          echo "All Wine ELF files resolve their shared libraries."
+          CHECK
+          sudo cp "$GITHUB_WORKSPACE/check-libs.sh" "$ROOT/tmp/check-libs.sh"
+          sudo chroot "$ROOT" /bin/sh /tmp/check-libs.sh
 
           # Smoke-test Wine natively inside the x86_64 chroot on the x86_64 runner.
           sudo chroot "$ROOT" /opt/tux-wine/bin/wine --version
