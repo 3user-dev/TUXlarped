@@ -49,3 +49,11 @@ Acceptance: CMake build and `ctest` pass on Linux. This does not prove Android A
 - Test on POCO F6
 
 A milestone is complete only with reproducible build/test evidence and device logs where applicable.
+
+## M008 — Android app 2.0.1 (implemented, device validation pending)
+- Standalone Gradle project `id.tuxlarped`, no Winlator code
+- Artifact importer (nested zip, tar.zst with symlinks), runtime layout `files/tux/`
+- Embedded Termux-X11 X server, Wine prefix creation, DXVK install, Hatred launch
+- TEST (self-check) and log export
+
+Acceptance: CI builds the APK; TEST passes `box64 --version` and `box64 wine --version` on the POCO F6.

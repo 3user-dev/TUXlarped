@@ -21,4 +21,6 @@ local.properties
 .DS_Store
 .idea/
 .vscode/
-rootfs/
+
+# Termux-X11 подтягивается CI на зафиксированный коммит (deps.lock)
+third_party/termux-x11/

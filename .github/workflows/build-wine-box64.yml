@@ -14,7 +14,6 @@ on:
   push:
     paths:
       - ".github/workflows/build-wine-box64.yml"
-      - "scripts/validate-wine-bundle.sh"
       - "runtime-core/src/wine_runtime.cpp"
 
 permissions:
@@ -119,7 +118,7 @@ jobs:
               libvulkan1 libgl1 libwayland-client0 libwayland-egl1 \
               libasound2 libmpg123-0 libopenal1 libgsm1 libpcap0.8 \
               libldap-2.5-0 libkrb5-3 libsdl2-2.0-0 \
-              procps xz-utils
+              procps xz-utils xkb-data
 
           sudo mkdir -p "$ROOT/opt"
           sudo cp -a "$GITHUB_WORKSPACE/stage/opt/tux-wine" "$ROOT/opt/"

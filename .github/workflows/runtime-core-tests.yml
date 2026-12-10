@@ -1,0 +1,26 @@
+name: Runtime core tests
+
+on:
+  push:
+    paths: ['runtime-core/**', '.github/workflows/runtime-core-tests.yml']
+  pull_request:
+    paths: ['runtime-core/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        build_type: [Debug, Release]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          cmake -S runtime-core -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+          cmake --build build --parallel
+      - name: Test
+        run: ctest --test-dir build --output-on-failure

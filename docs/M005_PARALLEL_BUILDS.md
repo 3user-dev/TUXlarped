@@ -7,7 +7,7 @@ This milestone deliberately builds independent components in parallel instead of
 Open GitHub Actions and use **Run workflow** on each:
 
 1. `Build TUXlarped Wine + glibc Guest RootFS` — Wine 11 + Debian Bookworm amd64 glibc rootfs (M004.2 workflow already in the repository).
-2. `Build DXVK x64 for TUXlarped` — DXVK Windows x64 DLLs, default ref `v3.2`.
+2. `Build DXVK x64 for TUXlarped` — DXVK Windows x64 DLLs, default ref `master`.
 3. `Build Mesa Turnip Android ARM64 for TUXlarped` — Mesa Turnip KGSL driver, default ref `mesa-26.3.1`.
 
 Box64 ARM64 was built in M003 and validated on the POCO F6 by the user. Reuse that exact artifact and its recorded SHA-256; do not rebuild it unnecessarily.
@@ -20,7 +20,7 @@ The DXVK and Turnip workflows build independent targets. DXVK translates Direct3
 ## Expected artifacts
 
 - `TUXlarped-wine-glibc-x86_64.zip`
-- `TUXlarped-dxvk-x64.zip`
+- `TUXlarped-dxvk-win64.zip`
 - `TUXlarped-turnip-arm64.zip`
 - Existing Box64 ARM64 artifact from M003
 

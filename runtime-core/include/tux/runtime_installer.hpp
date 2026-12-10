@@ -18,7 +18,8 @@ public:
 
     // Installs a prepared component directory transactionally.
     // The validator should verify the component manifest and cryptographic hashes.
-    // Symlinks are rejected to prevent a payload escaping the staging directory.
+    // Relative symlinks that stay inside the payload are preserved (rootfs needs them);
+    // absolute symlinks and links leaving the payload are rejected.
     static InstallResult installDirectory(
         const std::filesystem::path& sourceDirectory,
         const std::filesystem::path& runtimeRoot,

@@ -1,0 +1,13 @@
+rootProject.name = 'TUXlarped'
+
+include ':app'
+
+// X-сервер: Termux-X11 (GPL-3), подключается как исходники в third_party/termux-x11.
+// CI клонирует его на зафиксированный коммит (см. deps.lock, tux.x11.commit).
+include ':lorie'
+project(':lorie').projectDir = file('third_party/termux-x11/lorie')
+
+// lorie ссылается на :shell-loader:stub по этому пути; сам :shell-loader нам не нужен.
+include ':shell-loader:stub'
+project(':shell-loader').projectDir = file('build-support/shell-loader')
+project(':shell-loader:stub').projectDir = file('third_party/termux-x11/shell-loader/stub')

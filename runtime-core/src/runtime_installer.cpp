@@ -26,19 +26,35 @@ static bool copyPayload(const fs::path& source, const fs::path& stage, std::stri
 
         const auto status = it->symlink_status(ec);
         if (ec) { error = "Cannot inspect payload entry: " + ec.message(); return false; }
-        if (fs::is_symlink(status)) {
-            error = "Symlinks are not allowed in runtime component payloads";
-            return false;
-        }
 
-        const auto relative = fs::relative(it->path(), source, ec);
-        if (ec || relative.empty() || relative.native().find("..") == 0) {
+        // Лексически: fs::relative() раскрывает симлинки и дал бы путь целевого файла вместо самой ссылки.
+        const auto relative = it->path().lexically_relative(source);
+        if (relative.empty() || *relative.begin() == "..") {
             error = "Invalid relative path in component payload";
             return false;
         }
         const auto target = stage / relative;
 
-        if (fs::is_directory(status)) {
+        if (fs::is_symlink(status)) {
+            // Симлинки нужны rootfs (libc.so.6 -> libc-2.36.so), но только относительные и только
+            // внутри payload: иначе компонент мог бы выйти за пределы своей папки.
+            const auto linkTarget = fs::read_symlink(it->path(), ec);
+            if (ec) { error = "Cannot read symlink: " + ec.message(); return false; }
+            if (linkTarget.is_absolute()) {
+                error = "Absolute symlinks are not allowed in runtime component payloads";
+                return false;
+            }
+            const auto resolved = (it->path().parent_path() / linkTarget).lexically_normal();
+            const auto inside = resolved.lexically_relative(source.lexically_normal());
+            if (inside.empty() || *inside.begin() == "..") {
+                error = "Symlink escapes the component payload";
+                return false;
+            }
+            fs::create_directories(target.parent_path(), ec);
+            if (ec) { error = "Cannot create payload parent: " + ec.message(); return false; }
+            fs::create_symlink(linkTarget, target, ec);
+            if (ec) { error = "Cannot create symlink: " + ec.message(); return false; }
+        } else if (fs::is_directory(status)) {
             fs::create_directories(target, ec);
             if (ec) { error = "Cannot create payload directory: " + ec.message(); return false; }
         } else if (fs::is_regular_file(status)) {

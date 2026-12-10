@@ -2,31 +2,36 @@
 #include <filesystem>
 
 namespace tux::runtime {
+namespace fs = std::filesystem;
+
 namespace {
-void requireExecutable(const std::filesystem::path& p, const char* label,
-                       ValidationReport& report) {
+void requireFile(const fs::path& p, const char* label, ValidationReport& report) {
     std::error_code ec;
-    if (!std::filesystem::is_regular_file(p, ec)) {
+    if (!fs::is_regular_file(p, ec))
         report.errors.emplace_back(std::string("Missing ") + label + ": " + p.string());
-        return;
-    }
-    // X_OK is checked by access() in the Android/Linux process layer; regular-file
-    // validation remains portable for host tests and package inspection.
 }
+void requireDir(const fs::path& p, const char* label, ValidationReport& report) {
+    std::error_code ec;
+    if (!fs::is_directory(p, ec))
+        report.errors.emplace_back(std::string("Missing ") + label + ": " + p.string());
 }
+} // namespace
 
 ValidationReport RuntimeValidator::validate(const RuntimeLayout& p) {
     ValidationReport r;
-    if (!std::filesystem::is_regular_file(p.manifest))
-        r.errors.emplace_back("Missing runtime manifest: " + p.manifest.string());
-    requireExecutable(p.box64, "Box64 executable", r);
-    requireExecutable(p.wine, "Wine executable", r);
-    if (!std::filesystem::is_directory(p.prefix))
-        r.errors.emplace_back("Missing Hatred Wine prefix: " + p.prefix.string());
-    if (!std::filesystem::is_directory(p.dxvk))
+    // Hatred is a Win64 title: Box64, the guest rootfs and Wine are mandatory.
+    requireFile(p.box64, "Box64 executable", r);
+    requireDir(p.guestRoot, "guest rootfs", r);
+    requireFile(p.wine, "Wine executable", r);
+    requireDir(p.xkb, "X keyboard data (rootfs must include xkb-data)", r);
+
+    std::error_code ec;
+    if (!fs::is_directory(p.prefix, ec))
+        r.warnings.emplace_back("Wine prefix does not exist yet; it is created on first launch.");
+    if (!fs::is_directory(p.dxvk, ec))
         r.warnings.emplace_back("DXVK directory is absent; D3D11 translation is not configured.");
-    if (!std::filesystem::is_directory(p.turnip))
-        r.warnings.emplace_back("Turnip directory is absent; system Vulkan driver will be used.");
+    if (!fs::is_directory(p.turnip, ec))
+        r.warnings.emplace_back("Turnip directory is absent; the system Vulkan driver would be used.");
     r.ready = r.errors.empty();
     return r;
 }

@@ -1,0 +1,38 @@
+apply plugin: 'com.android.application'
+// Даёт ext.termuxX11NdkVersion: lorie и приложение должны собираться одним и тем же NDK.
+apply from: '../third_party/termux-x11/lorie/version.gradle'
+
+android {
+    namespace 'id.tuxlarped'
+    compileSdkVersion 34
+    ndkVersion termuxX11NdkVersion
+
+    defaultConfig {
+        applicationId "id.tuxlarped"
+        minSdkVersion 26
+        // targetSdk 28 нужен намеренно: с targetSdk >= 29 Android запрещает exec
+        // файлов из app-private каталога, а Box64/Wine запускаются именно оттуда.
+        targetSdkVersion 28
+        versionCode 20001
+        versionName "2.0.1"
+        ndk { abiFilters 'arm64-v8a' }
+    }
+
+    // Нативные библиотеки (libXlorie.so) должны лежать в APK несжатыми:
+    // X-сервер грузит их прямо из apk (CmdEntryPoint.initEntryPoint).
+    packagingOptions.jniLibs.useLegacyPackaging false
+
+    compileOptions.sourceCompatibility JavaVersion.VERSION_1_9
+    compileOptions.targetCompatibility JavaVersion.VERSION_1_9
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    implementation project(':lorie')
+    implementation 'org.apache.commons:commons-compress:1.26.2'
+    implementation 'com.github.luben:zstd-jni:1.5.6-4@aar'
+}

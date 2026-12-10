@@ -5,7 +5,7 @@
 Guarantees:
 - component ID allowlist (`A-Z`, `a-z`, `0-9`, `_`, `-`)
 - source must be a directory
-- symlinks and special files are rejected
+- relative symlinks that stay inside the payload are kept (rootfs needs them); absolute symlinks, links leaving the payload and special files are rejected
 - payload is copied into a staging directory
 - caller-supplied validator must approve staged content before activation
 - current component is moved to backup before activation

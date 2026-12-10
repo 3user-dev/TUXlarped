@@ -1,9 +1,31 @@
-# TUXlarped upstream dependency ledger
-# M003 workflow records the exact Box64 commit in its build artifact.
+# TUXlarped: зафиксированные версии внешних компонентов.
+# Формат: ключ=значение, по одному на строку. Комментарии начинаются с #.
+
+# --- X-сервер (входит в APK, лицензия GPL-3) ---
+tux.x11.repo=https://github.com/termux/termux-x11
+tux.x11.commit=cc507ac9659b74b48a8cb97363128f1fdb827bd1
+tux.x11.note=подключается как исходники third_party/termux-x11; сборка требует рекурсивных submodules
+
+# --- Компоненты runtime (собираются отдельными workflow, импортируются в приложение) ---
 box64.repo=https://github.com/ptitSeb/box64
-box64.ref=main (workflow_dispatch input; pin a commit for release builds)
-box64.target=Android arm64-v8a
-box64.ndk=r26b
+box64.ref=main
+box64.pin=TODO: зафиксировать коммит перед релизом (workflow пишет его в build-info.txt)
+box64.target=Android arm64-v8a, NDK r26b, API 31
 box64.options=ANDROID=ON,ARM_DYNAREC=ON,BAD_SIGNAL=ON
-box64.status=CI build workflow added; device validation pending
-\nwine.repo=https://gitlab.winehq.org/wine/wine\nwine.mirror=https://github.com/wine-mirror/wine\nwine.ref=wine-11.0 (workflow input; exact commit recorded in artifact)\nwine.target=x86_64 Linux Wine64 (--enable-win64)\nwine.execution=Box64 on Android ARM64\nwine.status=CI build workflow added; guest glibc and device test pending\n\nwine.rootfs=Debian bookworm amd64 minbase via debootstrap\nwine.bundle=Wine x86_64 + glibc guest rootfs combined artifact\nwine.m0042.status=CI workflow prepared; build and device validation pending\n
+
+wine.repo=https://gitlab.winehq.org/wine/wine
+wine.mirror=https://github.com/wine-mirror/wine
+wine.ref=wine-11.0
+wine.target=x86_64 Linux Wine64 (--enable-win64), prefix /opt/tux-wine
+wine.execution=Box64 на Android ARM64
+
+rootfs.distro=Debian 12 bookworm amd64 (debootstrap minbase)
+rootfs.note=должен содержать xkb-data (нужен встроенному X-серверу)
+
+dxvk.repo=https://github.com/doitsujin/dxvk
+dxvk.ref=master
+dxvk.pin=TODO: зафиксировать тег перед релизом
+
+mesa.repo=https://gitlab.freedesktop.org/mesa/mesa
+mesa.ref=mesa-26.3.1
+mesa.note=Turnip собран с platforms=android: показывать картинку в X11 он пока не умеет (см. docs/ROADMAP.md)
