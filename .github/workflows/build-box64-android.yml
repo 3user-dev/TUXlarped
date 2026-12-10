@@ -64,9 +64,39 @@ jobs:
             -DBAD_SIGNAL=ON \
             -DNOGIT=OFF
 
+      - name: Patch Box64 to start glibc x86_64 programs on Android
+        working-directory: upstream/box64
+        run: |
+          set -euo pipefail
+          # With -DANDROID upstream only provides my___libc_init (bionic guests).
+          # Wine from a Debian glibc rootfs starts through __libc_start_main, so
+          # make that wrapper available in the Android build as well.
+          python3 - <<'PY'
+          p = "src/emu/entrypoint.c"
+          s = open(p).read()
+          a = "#else\nEXPORT int32_t my___libc_start_main"
+          assert s.count(a) == 1, "entrypoint.c layout changed upstream"
+          s = s.replace(a, "#endif\nEXPORT int32_t my___libc_start_main")
+          s = s.rstrip()
+          assert s.endswith("#endif")
+          s = s[:-len("#endif")].rstrip() + "\n"
+          open(p, "w").write(s)
+          PY
+          grep -n "my___libc_start_main" src/emu/entrypoint.c
+
       - name: Build Box64
         working-directory: upstream/box64
         run: cmake --build build --parallel 2
+
+      - name: Check exported symbols needed by glibc guests
+        working-directory: upstream/box64
+        run: |
+          set -euo pipefail
+          readelf --dyn-syms -W build/box64 > "$RUNNER_TEMP/dynsyms.txt"
+          for sym in my___libc_start_main; do
+            grep -qw "$sym" "$RUNNER_TEMP/dynsyms.txt" || { echo "MISSING exported symbol: $sym"; exit 1; }
+          done
+          echo "Required wrapper symbols are exported."
 
       - name: Validate ELF output
         working-directory: upstream/box64
@@ -95,7 +125,7 @@ jobs:
           upstream=https://github.com/ptitSeb/box64
           upstream_ref=$BOX64_REF
           upstream_commit=$BOX64_UPSTREAM_SHA
-          build_options=ANDROID=ON ARM_DYNAREC=ON BAD_SIGNAL=ON
+          build_options=ANDROID=ON ARM_DYNAREC=ON BAD_SIGNAL=ON + libc_start_main patch
           EOF
           sha256sum dist/TUXlarped-box64-arm64/box64 > dist/TUXlarped-box64-arm64/SHA256SUMS
           cd dist
