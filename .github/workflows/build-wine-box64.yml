@@ -48,7 +48,7 @@ jobs:
 
       # Кэш привязан к Debian: объекты, собранные на Ubuntu (glibc 2.39), здесь использовать нельзя.
       - name: Restore Wine build cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: upstream/wine/build
           key: wine-build-debian-${{ inputs.debian_suite || 'bookworm' }}-${{ steps.revision.outputs.sha }}-win64-v1
@@ -58,6 +58,7 @@ jobs:
       # Wine собирается ВНУТРИ Debian (тот же glibc и те же библиотеки, что в гостевом rootfs).
       # Сборка на Ubuntu 24.04 давала бинарники, требующие GLIBC_2.38, которой в Debian 12 нет.
       - name: Build Wine inside Debian (same glibc as the guest)
+        id: wine_build
         env:
           DEBIAN_SUITE: ${{ inputs.debian_suite || 'bookworm' }}
         run: |
@@ -88,6 +89,14 @@ jobs:
             '
           test -x "$GITHUB_WORKSPACE/stage/opt/tux-wine/bin/wine"
           find "$GITHUB_WORKSPACE/stage/opt/tux-wine" -maxdepth 3 -type f | head -n 100
+
+      # Сохраняем сразу после сборки: если дальше упадёт rootfs, компиляция не пропадёт.
+      - name: Save Wine build cache
+        if: success()
+        uses: actions/cache/save@v4
+        with:
+          path: upstream/wine/build
+          key: wine-build-debian-${{ inputs.debian_suite || 'bookworm' }}-${{ steps.revision.outputs.sha }}-win64-v1
 
       - name: Create Debian x86_64 glibc guest rootfs
         env:
@@ -134,7 +143,7 @@ jobs:
           find /opt/tux-wine -type f -exec sh -c '
             for f; do
               head -c 4 "$f" | grep -qa ELF || continue
-              ldd "$f" 2>/dev/null | grep "not found" | sed "s|^|$f: |"
+              LD_LIBRARY_PATH=/opt/tux-wine/lib/wine/x86_64-unix:/opt/tux-wine/lib ldd "$f" 2>/dev/null | grep "not found" | sed "s|^|$f: |"
             done' sh {} + > /tmp/missing-libs.txt
           if [ -s /tmp/missing-libs.txt ]; then
             echo "Missing shared libraries in the Debian guest (add the Debian packages that provide them):"
